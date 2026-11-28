@@ -11,8 +11,14 @@ const story = read("story.js").replace(/src:\s*"(assets\/photo-0[1-8]-[a-z0-9-]+
   return 'src: "data:image/jpeg;base64,' + image.toString("base64") + '"';
 });
 const game = read("game.js");
+const audioPath = path.join(dir, "assets/music-box-in-the-dark.mp3");
+let audioData = "";
+if (fs.existsSync(audioPath)) {
+  audioData = "data:audio/mpeg;base64," + fs.readFileSync(audioPath).toString("base64");
+}
 
 let html = read("index.html");
+html = html.replace('src="assets/music-box-in-the-dark.mp3"', 'src="' + audioData + '"');
 html = html.replace('<link rel="stylesheet" href="styles.css" />', "<style>\n" + css + "\n</style>");
 html = html.replace('<link rel="stylesheet" href="story-ui.css" />', "<style>\n" + storyCss + "\n</style>");
 html = html.replace('<script src="art.js"></script>', "<script>\n" + art + "\n</script>");

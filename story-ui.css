@@ -272,6 +272,8 @@ body {
   letter-spacing: 0.08em;
 }
 .ghost:hover { border-color: var(--line-strong); color: var(--ink); }
+.ghost.on { border-color: rgba(183, 255, 203, 0.36); color: var(--green); background: rgba(183, 255, 203, 0.06); }
+.music-btn { flex: 0 0 auto; white-space: nowrap; }
 
 /* ---------------- 页脚 ---------------- */
 .footer {

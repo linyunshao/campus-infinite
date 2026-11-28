@@ -1470,10 +1470,48 @@ window.addEventListener("unhandledrejection", function (e) {
     render();
   }
 
+  var bgm = null;
+
+  function initBgm() {
+    if (bgm) return bgm;
+    bgm = $("bgm");
+    if (!bgm) return null;
+    bgm.volume = 0.28;
+    bgm.addEventListener("play", updateBgmButton);
+    bgm.addEventListener("pause", updateBgmButton);
+    updateBgmButton();
+    return bgm;
+  }
+
+  function updateBgmButton() {
+    var btn = $("musicBtn");
+    if (!btn) return;
+    var on = !!(bgm && !bgm.paused);
+    btn.textContent = on ? "♪ 音乐 开" : "♪ 音乐 关";
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function startBgm() {
+    var audio = initBgm();
+    if (!audio) return;
+    var result = audio.play();
+    if (result && result.catch) result.catch(function () { updateBgmButton(); });
+  }
+
+  function toggleBgm() {
+    var audio = initBgm();
+    if (!audio) return;
+    if (audio.paused) startBgm();
+    else audio.pause();
+  }
+
   function startGame(beatId) {
     state.started = true;
     state.locked = false;
     state.app = "story";
+    initBgm();
+    startBgm();
     var intro = $("intro");
     if (intro) intro.classList.add("hide");
     markRunning();
@@ -1527,6 +1565,7 @@ window.addEventListener("unhandledrejection", function (e) {
     var act = t.getAttribute("data-act");
     if (act === "unlock") { unlock(); return; }
     if (act === "start") { startGame(); return; }
+    if (act === "toggle-music") { toggleBgm(); return; }
     if (act === "open-history") { openRecord("history"); return; }
     if (act === "open-archive") { openRecord("archive"); return; }
     if (act === "open-clues") { openRecord("clues"); return; }

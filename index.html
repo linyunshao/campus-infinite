@@ -57,6 +57,7 @@
         </div>
         <div class="objective" id="objective">先弄清楚，四教为什么多出来一层。</div>
         <div class="notes-actions">
+          <button class="ghost music-btn" id="musicBtn" data-act="toggle-music" type="button" aria-pressed="false">♪ 音乐 关</button>
           <button class="ghost mobile-clues" data-act="open-clues" type="button">线索与照片</button>
           <button class="ghost" data-act="open-history" type="button">剧情回溯</button>
           <button class="ghost" data-act="restart" type="button">重新开始</button>
@@ -106,6 +107,8 @@
   </div>
   <div class="loop-flash" id="loopFlash" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status"></div>
+
+  <audio id="bgm" loop preload="metadata" src="assets/music-box-in-the-dark.mp3"></audio>
 
   <script src="art.js"></script>
   <script src="story.js"></script>
