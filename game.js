@@ -111,6 +111,10 @@ window.addEventListener("unhandledrejection", function (e) {
     choices: [],
     busy: false,
     typing: false,
+    waitingAdvance: false,
+    queue: [],
+    queueIndex: 0,
+    beatToken: 0,
     cameraAction: null,
     cameraUsed: false,
     call: null,
@@ -370,6 +374,9 @@ window.addEventListener("unhandledrejection", function (e) {
 
     if (state.call || state.ending) {
       reply = '<div class="composer disabled">通话中…</div>';
+    } else if (state.waitingAdvance) {
+      reply = '<div class="reply-area advance-area"><button class="advance-btn" data-act="advance">' +
+        '<span>继续</span><i></i><em>点击屏幕或按 Enter</em></button></div>';
     } else if (!state.busy && state.choices.length) {
       reply = '<div class="reply-area"><div class="reply-title">回复</div>' +
         state.choices.map(function (c, i) {
@@ -389,7 +396,7 @@ window.addEventListener("unhandledrejection", function (e) {
       '<div><b>' + esc(t.name) + "</b><small>" + (state.typing ? "对方正在输入…" : esc(t.status)) + "</small></div></div>" +
       loopPill() + "</div>" +
       threadTabs() +
-      '<div class="chat-body" id="chatBody">' +
+      '<div class="chat-body" id="chatBody" data-act="advance">' +
       '<div class="chat-date">' + esc(S.meta.date) + " · " + esc(state.time) + "</div>" +
       '<div class="scene-card"><img alt="" src="' + artUrl(state.scene) + '"><div><span>当前位置</span><b>' + esc(sceneName(state.scene)) + '</b></div><em>22:07</em></div>' +
       body + typing +
@@ -544,11 +551,14 @@ window.addEventListener("unhandledrejection", function (e) {
     var lines = (c.shown || []).slice(-2).map(function (line) {
       return '<p class="call-line">「' + esc(line) + "」</p>";
     }).join("");
-    return '<div class="call-screen active">' +
+    var total = (data.lines || []).length;
+    var isLast = c.line >= total - 1;
+    return '<div class="call-screen active" data-act="call-next">' +
       '<div class="call-status">通话中</div>' +
       '<span class="call-avatar">' + esc(data.avatar || "?") + "</span>" +
       "<h2>" + esc(data.from || "未知号码") + "</h2>" +
       '<div class="call-subtitles">' + (lines || '<p class="call-line">……</p>') + "</div>" +
+      '<button class="call-next" data-act="call-next">' + (isLast ? "点击结束通话" : "点击继续 · " + (c.line + 1) + " / " + total) + "</button>" +
       '<button class="call-hangup" data-act="call-hangup">挂断</button></div>';
   }
 
@@ -621,6 +631,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.choices = [];
     state.busy = true;
     state.typing = false;
+    state.waitingAdvance = false;
     state.cameraAction = null;
     state.cameraUsed = false;
     state.viewer = null;
@@ -631,6 +642,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.hint = beat.hint || "";
     state.seen.tasks = false;
     applyEffects(beat);
+    if (beat.thought) showThought(beat.thought);
 
     var needLoop = beat.loop && beat.loop !== state.loop;
     if (needLoop) applyLoop(beat.loop);
@@ -648,33 +660,56 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function runBeat(beat, token) {
-    (async function () {
-      var msgs = beat.messages || [];
-      for (var i = 0; i < msgs.length; i++) {
-        if (token !== state.token) return;
-        state.typing = true;
-        render();
-        await sleep(msgs[i].delay || 800);
-        if (token !== state.token) return;
-        state.typing = false;
-        appendMessage(state.thread, msgs[i]);
-        render();
-        await sleep(180);
-      }
+    state.beatToken = token;
+    state.queue = (beat.messages || []).slice();
+    state.queueIndex = 0;
+    state.waitingAdvance = false;
+    state.typing = false;
+    state.busy = true;
+    setTimeout(function () {
+      if (token === state.token) nextQueuedMessage(beat, token);
+    }, 320);
+  }
+
+  function nextQueuedMessage(beat, token) {
+    if (token !== state.token) return;
+    if (state.queueIndex >= state.queue.length) { finishQueue(beat, token); return; }
+    var current = state.queue[state.queueIndex];
+    state.typing = true;
+    state.waitingAdvance = false;
+    state.busy = true;
+    render();
+    setTimeout(function () {
       if (token !== state.token) return;
-      state.busy = false;
-      if (beat.call) {
-        startCall(beat.call, token);
-        return;
-      }
-      if (beat.cameraAction) {
-        state.cameraAction = beat.cameraAction;
-        render();
-        return;
-      }
-      state.choices = (beat.choices || []).slice();
+      state.typing = false;
+      state.queueIndex += 1;
+      appendMessage(state.thread, current);
+      state.waitingAdvance = true;
+      state.busy = true;
       render();
-    })();
+    }, Math.min(current.delay || 650, 1100));
+  }
+
+  function advanceMessage() {
+    if (!state.waitingAdvance) return;
+    var beat = state.beat;
+    var token = state.beatToken;
+    if (!beat) return;
+    state.waitingAdvance = false;
+    if (state.queueIndex >= state.queue.length) { finishQueue(beat, token); return; }
+    nextQueuedMessage(beat, token);
+  }
+
+  function finishQueue(beat, token) {
+    if (token !== state.token) return;
+    state.waitingAdvance = false;
+    state.busy = false;
+    if (beat.call) { startCall(beat.call, token); return; }
+    if (beat.cameraAction) { state.cameraAction = beat.cameraAction; render(); return; }
+    state.choices = (beat.choices || []).filter(function (c) {
+      return !c.show || c.show(state);
+    });
+    render();
   }
 
   function choose(index) {
@@ -685,6 +720,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.busy = true;
     appendMessage(state.thread, { t: "me", text: c.label });
     applyEffects(c);
+    if (c.thought) showThought(c.thought);
     render();
 
     setTimeout(function () {
@@ -711,22 +747,23 @@ window.addEventListener("unhandledrejection", function (e) {
   function acceptCall() {
     if (!state.call || state.call.active) return;
     var call = state.call;
+    var lines = call.data.lines || [];
     call.active = true;
-    call.line = -1;
-    call.shown = [];
+    call.line = 0;
+    call.shown = lines.length ? [lines[0].text] : [];
     renderOverlay();
     render();
+    if (!lines.length) setTimeout(function () { finishCall(true); }, 600);
+  }
 
-    function next() {
-      if (!state.call || state.call !== call) return;
-      call.line += 1;
-      var lines = call.data.lines || [];
-      if (call.line >= lines.length) { finishCall(true); return; }
-      call.shown.push(lines[call.line].text);
-      renderOverlay();
-      call.timer = setTimeout(next, 1800);
-    }
-    call.timer = setTimeout(next, 700);
+  function advanceCall() {
+    var call = state.call;
+    if (!call || !call.active) return;
+    var lines = call.data.lines || [];
+    if (call.line >= lines.length - 1) { finishCall(true); return; }
+    call.line += 1;
+    call.shown.push(lines[call.line].text);
+    renderOverlay();
   }
 
   function finishCall(accepted) {
@@ -845,10 +882,12 @@ window.addEventListener("unhandledrejection", function (e) {
       return;
     }
     if (act === "choice") { choose(parseInt(t.getAttribute("data-i"), 10)); return; }
+    if (act === "advance") { advanceMessage(); return; }
     if (act === "open-photo") { state.viewer = t.getAttribute("data-id"); renderOverlay(); return; }
     if (act === "close-photo") { state.viewer = null; renderOverlay(); return; }
     if (act === "capture") { capture(); return; }
     if (act === "call-accept") { acceptCall(); return; }
+    if (act === "call-next") { advanceCall(); return; }
     if (act === "call-decline") { finishCall(false); return; }
     if (act === "call-hangup") { finishCall(true); return; }
     if (act === "reload") { location.reload(); return; }
@@ -867,6 +906,16 @@ window.addEventListener("unhandledrejection", function (e) {
       if (!state.locked && state.app !== "home" && !state.call && !state.ending) {
         state.app = "home"; render();
       }
+      return;
+    }
+    if ((e.key === "Enter" || e.key === " ") && state.call && state.call.active) {
+      e.preventDefault();
+      advanceCall();
+      return;
+    }
+    if ((e.key === "Enter" || e.key === " ") && !state.locked && state.app === "messages" && state.waitingAdvance) {
+      e.preventDefault();
+      advanceMessage();
       return;
     }
     if (state.locked || state.app !== "messages" || state.busy || state.call || state.ending) return;
