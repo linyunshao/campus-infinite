@@ -44,7 +44,7 @@ window.STORY = {
   },
 
   photos: {
-    corridor: { art: "corridor", title: "走廊尽头", caption: "22:07。走廊比平时长。尽头多了一扇门，门牌上写着 509。", stamp: "22:07" },
+    corridor: { art: "photoDoor509", title: "509 的门", caption: "照片里，走廊尽头多了一扇门。门牌：509。玻璃反光里，好像多了一个冒号。", stamp: "22:07 · 2F" },
     classroom: { art: "classroom", title: "309 自习室", caption: "灯灭之前，最后一排靠窗的位置上，坐着一个和你一模一样的人。", stamp: "22:12" },
     photo509: { art: "photo509", title: "509", caption: "四教没有五楼。可门牌是真的。门缝里有光。", stamp: "22:30" },
     mirror: { art: "mirror", title: "消防镜", caption: "镜子里的人比你慢半拍。你先眨眼，它才眨。", stamp: "22:19" },

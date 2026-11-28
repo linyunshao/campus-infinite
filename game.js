@@ -35,6 +35,9 @@ window.addEventListener("unhandledrejection", function (e) {
   };
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var artUrl = function (key) {
+    if (!key) return "";
+    // 允许 story.js 直接引用本地图片/外链，方便替换成真实照片
+    if (/^(https?:|data:|assets\/|\.{1,2}\/)/i.test(key) || /\.(png|jpe?g|webp|gif)$/i.test(key)) return key;
     var svg = ART[key] || ART.corridor || "";
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   };
@@ -568,7 +571,7 @@ window.addEventListener("unhandledrejection", function (e) {
     var p = S.photos[state.viewer];
     if (!p) return "";
     return '<div class="viewer-screen">' +
-      '<div class="viewer-top"><button class="icon-btn light" data-act="close-photo">关闭</button><span>' + esc(p.title) + "</span></div>" +
+      '<div class="viewer-top"><button class="icon-btn light" data-act="close-photo" aria-label="关闭">✕</button><span>' + esc(p.title) + "</span></div>" +
       '<div class="viewer-img"><img alt="" src="' + artUrl(p.art) + '"><span class="viewer-stamp">' + esc(p.stamp || "") + "</span></div>" +
       '<p class="viewer-caption">' + esc(p.caption) + "</p></div>";
   }
@@ -904,6 +907,15 @@ window.addEventListener("unhandledrejection", function (e) {
     if (params.get("app")) {
       state.locked = false;
       openApp(params.get("app"));
+      return;
+    }
+    if (params.get("photo")) {
+      state.locked = false;
+      state.app = "photos";
+      var pid = params.get("photo");
+      if (S.photos[pid] && !has(state.photos, pid)) state.photos.push(pid);
+      state.viewer = S.photos[pid] ? pid : null;
+      render();
       return;
     }
     if (params.get("unlock") === "1") {

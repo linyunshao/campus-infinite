@@ -67,9 +67,9 @@ campus-infinite/
 
 ## 怎么改剧情（你的无限流大纲）
 
-### 0. 换手机壁纸
+### 0. 换手机壁纸 / 换照片
 
-默认用一张自绘的风景壁纸（`art.js` 里的 `ART.wallpaper`）。想换成你提供的照片：
+**壁纸**：默认用一张自绘的风景壁纸（`art.js` 里的 `ART.wallpaper`）。想换成你提供的照片：
 
 1. 把图片放进项目目录，例如 `assets/wallpaper.jpg`；
 2. 在 `story.js` 的 `meta` 里写：
@@ -79,6 +79,20 @@ wallpaper: "assets/wallpaper.jpg"
 ```
 
 锁屏和桌面都会使用它。留空则继续用默认壁纸。
+
+**拍照得到的照片**：`story.js` 的 `photos` 支持直接引用本地图片：
+
+```js
+photos: {
+  corridor: {
+    art: "assets/509door.jpg",   // 也可以是 https 外链
+    title: "509 的门",
+    caption: "照片里，走廊尽头多了一扇门。门牌：509。"
+  }
+}
+```
+
+把 `assets/509door.jpg` 放进去即可替换掉自绘的 509 门照片；其他照片同理。
 
 ### 1. 改规则 / 照片 / 联系人
 
