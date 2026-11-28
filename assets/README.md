@@ -7,9 +7,9 @@
 ```js
 photos: {
   corridor: {
-    art: "assets/photo-01-509door.jpg",
-    title: "509 的门",
-    caption: "照片里，走廊尽头多了一扇门。门牌：509。"
+    art: "assets/photo-01-307door.jpg",
+    title: "307 的门",
+    caption: "照片里，走廊尽头多了一扇门。门牌：307。"
   }
 }
 ```
@@ -23,3 +23,4 @@ meta: { wallpaper: "assets/wallpaper.jpg" }
 ```
 
 > 建议文件名用英文/数字，避免空格和特殊符号；单张 < 2MB。
+

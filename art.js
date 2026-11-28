@@ -58,7 +58,7 @@
     '<ellipse cx="400" cy="455" rx="210" ry="230" fill="url(#glow)" opacity="0.65"/>' +
     '<rect x="330" y="250" width="140" height="430" rx="4" fill="#0d0809" stroke="#51242b" stroke-width="3"/>' +
     '<rect x="344" y="266" width="112" height="398" rx="2" fill="#080506" stroke="#2e161b"/>' +
-    '<text x="400" y="318" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="30" opacity="0.95">509</text>' +
+    '<text x="400" y="318" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="30" opacity="0.95">307</text>' +
     '<circle cx="400" cy="300" r="52" fill="none" stroke="#ff5b6a" stroke-width="1" opacity="0.4"/>' +
     '<g fill="url(#lamp)">' +
     '<ellipse cx="250" cy="118" rx="120" ry="44"/><ellipse cx="550" cy="118" rx="120" ry="44"/>' +
@@ -118,7 +118,7 @@
     '<path d="M710 1100 L740 320" stroke="#314c3c" stroke-width="5" opacity="0.5"/>' +
     '<path d="M690 880 L736 880 M700 700 L734 700 M712 530 L732 530" stroke="#263d30" stroke-width="4"/>' +
     '<rect x="510" y="320" width="170" height="90" rx="8" fill="#0d1210" stroke="#3b2226" stroke-width="2"/>' +
-    '<text x="595" y="365" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="30">5F</text>' +
+    '<text x="595" y="365" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="30">B1</text>' +
     '<text x="595" y="393" text-anchor="middle" fill="#8c5a5f" font-family="SimSun, serif" font-size="15">按一次</text>' +
     '<ellipse cx="420" cy="180" rx="240" ry="180" fill="url(#glow)" opacity="0.35"/>' +
     '<rect x="0" y="0" width="800" height="260" fill="#020403" opacity="0.55"/>' +
@@ -217,13 +217,13 @@
     "</svg>"
   );
 
-  ART.photo509 = svg(
+  ART.photo307 = svg(
     '<rect width="800" height="1100" fill="#0a0708"/>' +
     '<rect x="170" y="80" width="460" height="940" rx="5" fill="#1a1113" stroke="#4e2a2f" stroke-width="8"/>' +
     '<rect x="200" y="110" width="400" height="880" fill="#0e0a0b"/>' +
-    '<text x="400" y="350" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="120" opacity="0.9">509</text>' +
+    '<text x="400" y="350" text-anchor="middle" fill="#ff5b6a" font-family="Consolas, monospace" font-size="120" opacity="0.9">307</text>' +
     '<circle cx="400" cy="480" r="58" fill="#7e222c" stroke="#ff5b6a" stroke-width="3"/>' +
-    '<text x="400" y="490" text-anchor="middle" fill="#ffc7cc" font-family="SimSun, serif" font-size="26">509</text>' +
+    '<text x="400" y="490" text-anchor="middle" fill="#ffc7cc" font-family="SimSun, serif" font-size="26">307</text>' +
     '<rect x="200" y="930" width="400" height="60" fill="#2a0c10" opacity="0.8"/>' +
     '<ellipse cx="400" cy="960" rx="220" ry="46" fill="url(#glow)"/>' +
     '<g stroke="#9b6a70" stroke-width="1" opacity="0.3">' +
@@ -235,7 +235,7 @@
   ART.ending = svg(
     '<rect width="800" height="1100" fill="#050b08"/>' +
     '<rect x="0" y="0" width="800" height="560" fill="#08110d"/>' +
-    '<rect x="0" y="560" width="800" height="540" fill="#050907"/>' +
+    '<rect x="0" y="560" width="800" height="540" fill="#030707"/>' +
     '<path d="M0 620 L800 620" stroke="#294235" stroke-width="2" opacity="0.5"/>' +
     '<g stroke="#b7ffcb" stroke-width="1.5" opacity="0.22">' +
     '<path d="M80 30 L30 330 M170 10 L120 310 M260 40 L210 320 M350 20 L300 300 M440 50 L390 330 M530 20 L480 300 M620 40 L570 320 M710 20 L660 300"/>' +
@@ -272,8 +272,8 @@
     '<rect width="800" height="1100" fill="url(#vig)" opacity="0.45"/>'
   );
 
-  /* 手机拍下的“509 教室门”：教学楼走廊 + 门 + 夜拍颗粒 */
-  ART.photoDoor509 = svg(
+  /* 手机拍下的“307 教室门”：教学楼走廊 + 门 + 夜拍颗粒 */
+  ART.photoDoor307 = svg(
     '<defs>' +
     '<linearGradient id="pwall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5045"/><stop offset="0.55" stop-color="#353a31"/><stop offset="1" stop-color="#20251f"/></linearGradient>' +
     '<linearGradient id="pfloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4c40"/><stop offset="1" stop-color="#1c1f1a"/></linearGradient>' +
@@ -312,7 +312,7 @@
     '<ellipse cx="300" cy="210" rx="80" ry="26"/><ellipse cx="500" cy="210" rx="80" ry="26"/>' +
     "</g>" +
     '<g fill="#f2ffe8" opacity="0.85"><rect x="210" y="104" width="40" height="7" rx="3"/><rect x="550" y="104" width="40" height="7" rx="3"/><rect x="286" y="206" width="28" height="5" rx="2"/><rect x="486" y="206" width="28" height="5" rx="2"/></g>' +
-    /* the 509 door */
+    /* the 307 door */
     '<ellipse cx="400" cy="490" rx="180" ry="240" fill="url(#plight)" opacity="0.45"/>' +
     '<rect x="312" y="242" width="176" height="520" rx="4" fill="#2d241b" stroke="#786044" stroke-width="5"/>' +
     '<rect x="330" y="260" width="140" height="484" rx="2" fill="url(#pdoor)" stroke="#211a13" stroke-width="3"/>' +
@@ -324,9 +324,9 @@
     '<rect x="362" y="544" width="76" height="6" rx="3" fill="#6a5139" opacity="0.35"/>' +
     '<circle cx="446" cy="452" r="5" fill="#b9a37b"/><rect x="438" y="452" width="16" height="3" rx="1" fill="#a9946c"/>' +
     '<rect x="330" y="776" width="140" height="8" fill="#ffd9a1" opacity="0.5"/>' +
-    /* 509 plate */
+    /* 307 plate */
     '<rect x="352" y="300" width="96" height="42" rx="4" fill="#141816" stroke="#6f7a65" stroke-width="2"/>' +
-    '<text x="400" y="331" text-anchor="middle" fill="#d9e5cf" font-family="Consolas, monospace" font-size="28" letter-spacing="3">509</text>' +
+    '<text x="400" y="331" text-anchor="middle" fill="#d9e5cf" font-family="Consolas, monospace" font-size="28" letter-spacing="3">307</text>' +
     /* taped red rule paper */
     '<g transform="rotate(-1.5 472 520)">' +
     '<rect x="430" y="500" width="96" height="120" rx="2" fill="#d8c7ad" opacity="0.92"/>' +
@@ -340,5 +340,33 @@
     '<text x="748" y="1068" text-anchor="end" fill="#d7c6a7" opacity="0.6" font-family="Consolas, monospace" font-size="14" letter-spacing="1">F/1.8 · ISO 1600</text>'
   );
 
+  /* 手机拍下的同学录：309 靠窗座 */
+  ART.notebook = svg(
+    '<defs>' +
+    '<linearGradient id="ndesk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171a15"/><stop offset="1" stop-color="#080b08"/></linearGradient>' +
+    '<linearGradient id="npaper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d0bd"/><stop offset="1" stop-color="#b8ab94"/></linearGradient>' +
+    "</defs>" +
+    '<rect width="800" height="1100" fill="url(#ndesk)"/>' +
+    '<ellipse cx="400" cy="540" rx="300" ry="380" fill="#e8ddbf" opacity="0.04" filter="url(#soft)"/>' +
+    '<g transform="rotate(-4 400 560)">' +
+    '<rect x="130" y="210" width="540" height="700" rx="4" fill="#8a7d69" opacity="0.4"/>' +
+    '<rect x="118" y="196" width="540" height="700" rx="3" fill="url(#npaper)"/>' +
+    '<rect x="118" y="196" width="540" height="700" rx="3" fill="none" stroke="#6e6251" stroke-width="2"/>' +
+    '<g stroke="#938974" stroke-width="1.2" opacity="0.55">' +
+    '<path d="M160 300 h456 M160 340 h456 M160 380 h456 M160 420 h456 M160 460 h456 M160 500 h456 M160 540 h456 M160 580 h456 M160 620 h456 M160 660 h456 M160 700 h456 M160 740 h456 M160 780 h456"/>' +
+    "</g>" +
+    '<text x="180" y="282" fill="#5c5142" font-family="SimSun, serif" font-size="20" letter-spacing="2">同学录</text>' +
+    '<text x="180" y="640" fill="#3f3a32" font-family="SimSun, serif" font-size="22">结果出来那天，309 靠窗座。</text>' +
+    '<text x="180" y="686" fill="#3f3a32" font-family="SimSun, serif" font-size="22">谁先到谁占位。</text>' +
+    '<text x="180" y="732" fill="#3f3a32" font-family="SimSun, serif" font-size="22">材料带上，没过也带上。</text>' +
+    '<text x="180" y="796" fill="#7c4a45" font-family="SimSun, serif" font-size="18">——林晚</text>' +
+    '<path d="M164 260 C 230 240, 300 250, 360 238" stroke="#b8a98d" stroke-width="2" fill="none" opacity="0.7"/>' +
+    "</g>" +
+    '<rect width="800" height="1100" filter="url(#grain)" opacity="0.55"/>' +
+    '<rect width="800" height="1100" fill="url(#vig)"/>' +
+    '<text x="748" y="1040" text-anchor="end" fill="#f2c98e" opacity="0.8" font-family="Consolas, monospace" font-size="20">22:11</text>'
+  );
+
   window.ART = ART;
 })();
+

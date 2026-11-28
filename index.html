@@ -3,52 +3,109 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#040806" />
+  <meta name="theme-color" content="#060a08" />
   <title>四教 · 无限自习室</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="story-ui.css" />
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
 
-  <main class="stage">
-    <div class="stage-label" aria-hidden="true">
-      <span>TRAE on Campus</span>
-      <b>校园后室 · 无限流互动小说</b>
-      <em>手机界面 / 图文互动 / 多结局</em>
-    </div>
-
-    <aside class="desk-panel" id="deskPanel" aria-label="随身记录"></aside>
-
-    <div class="phone" id="phone">
-      <div class="phone-frame">
-        <div class="screen" id="screen">
-          <header class="statusbar">
-            <span class="status-time" id="statusTime">22:07</span>
-            <span class="island" aria-hidden="true"></span>
-            <span class="status-right">
-              <span class="signal" id="signal">无服务</span>
-              <span class="battery-label" id="batteryLabel">12%</span>
-              <span class="battery" aria-hidden="true"><i id="batteryFill"></i></span>
-            </span>
-          </header>
-
-          <div class="app" id="app" aria-live="polite"></div>
-          <div class="home-indicator" aria-hidden="true"></div>
-
-          <div class="notifications" id="notifications" aria-live="polite"></div>
-          <div class="thought-card" id="thoughtCard" aria-live="polite">
-            <span>内心独白</span>
-            <p></p>
-          </div>
-          <div class="overlay" id="overlay"></div>
-          <div class="phone-toast" id="phoneToast" role="status"></div>
-          <div class="loop-flash" id="loopFlash" aria-hidden="true"></div>
-        </div>
+  <div class="desktop-app" id="desktop">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>四教 · <b id="loopLabel">晚自习之后</b></span>
       </div>
-    </div>
+      <div class="clock-wrap">
+        <span class="clock-label">现在</span>
+        <span class="clock" id="clock">22:07</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>线索</span><b id="clueNum">0</b></div>
+        <div class="stat"><span>照片</span><b id="photoNum">0</b></div>
+        <div class="stat"><span>结局</span><b id="endingNum">0/8</b></div>
+      </div>
+    </header>
 
-    <div class="stage-hint">轻触手机 · 解锁你的 22:07</div>
-  </main>
+    <main class="layout">
+      <section class="story" aria-live="polite">
+        <div class="scene-meta">
+          <span id="place">四教 · 2F 走廊</span>
+          <span class="slash">/</span>
+          <span id="placeEn">THE FOURTH BUILDING</span>
+        </div>
+        <h1 class="scene-title" id="sceneTitle">晚自习之后</h1>
+        <div class="story-text" id="storyText"></div>
+        <div class="advance-wrap" id="advanceWrap"></div>
+        <div class="choices" id="choices"></div>
+        <div class="story-foot">
+          <span class="hint">剧情自动播放 · 按数字键快速选择</span>
+          <span class="hint" id="loopHint"></span>
+        </div>
+      </section>
+
+      <aside class="notes" aria-label="随身记录">
+        <div class="notes-block">
+          <div class="notes-head"><h2>异常记录</h2><span id="ruleCount">0 / 6</span></div>
+          <div class="rules" id="rulesList"></div>
+        </div>
+        <div class="notes-block">
+          <div class="notes-head"><h2>现场照片</h2><span id="photoCount">0 / 3</span></div>
+          <div class="photo-rail" id="photoRail"></div>
+        </div>
+        <div class="objective" id="objective">先弄清楚，四教为什么多出来一层。</div>
+        <div class="notes-actions">
+          <button class="ghost mobile-clues" data-act="open-clues" type="button">线索与照片</button>
+          <button class="ghost" data-act="open-history" type="button">剧情回溯</button>
+          <button class="ghost" data-act="restart" type="button">重新开始</button>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>晚自习结束后，请勿在四教逗留。</span>
+      <span class="mono" id="footerStatus">22:07 / 2F</span>
+    </footer>
+  </div>
+
+  <div class="intro" id="intro">
+    <div class="intro-card">
+      <p class="eyebrow">TRAE on Campus · 校园后室</p>
+      <h1>四教，晚上十点零七分</h1>
+      <p class="intro-copy">
+        许照回四教取一份旧档案。<br />
+        夜里的四教即将关门，你回来寻找落下的校园卡。
+      </p>
+      <p class="intro-tip">探索校园 · 收集线索 · 发现不同结局</p>
+      <button class="start-btn" data-act="start" type="button">推开四教的门</button>
+      <button class="archive-open" data-act="open-archive" type="button">探索记录</button>
+      <p class="intro-fine">本故事纯属虚构，与任何真实校园无关。</p>
+    </div>
+  </div>
+
+  <div class="phone-peek" id="phonePeek" data-act="open-peek" role="button" tabindex="0"></div>
+
+  <div class="phone-modal" id="phoneModal">
+    <div class="phone-pop">
+      <div class="phone-pop-screen" id="phoneScreen">
+        <div id="overlay" class="overlay"></div>
+      </div>
+      <button class="phone-close" data-act="close-phone" aria-label="关闭手机">×</button>
+    </div>
+  </div>
+
+  <div class="ending-wrap" id="endingWrap"></div>
+  <div class="record-modal" id="recordModal" hidden>
+    <div class="record-panel" role="dialog" aria-modal="true" aria-labelledby="recordTitle">
+      <div class="record-header"><h2 id="recordTitle"></h2><button class="record-close" data-act="close-record" type="button" aria-label="关闭">×</button></div>
+      <p id="recordDescription" class="record-description"></p>
+      <div id="recordContent" class="record-content"></div>
+    </div>
+  </div>
+  <div class="loop-flash" id="loopFlash" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status"></div>
 
   <script src="art.js"></script>
   <script src="story.js"></script>

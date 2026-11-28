@@ -4,12 +4,17 @@ const path = require("path");
 const dir = __dirname;
 const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
 const css = read("styles.css");
+const storyCss = read("story-ui.css");
 const art = read("art.js");
-const story = read("story.js");
+const story = read("story.js").replace(/src:\s*"(assets\/photo-0[1-8]-[a-z0-9-]+\.jpg)"/g, (_match, asset) => {
+  const image = fs.readFileSync(path.join(dir, asset));
+  return 'src: "data:image/jpeg;base64,' + image.toString("base64") + '"';
+});
 const game = read("game.js");
 
 let html = read("index.html");
 html = html.replace('<link rel="stylesheet" href="styles.css" />', "<style>\n" + css + "\n</style>");
+html = html.replace('<link rel="stylesheet" href="story-ui.css" />', "<style>\n" + storyCss + "\n</style>");
 html = html.replace('<script src="art.js"></script>', "<script>\n" + art + "\n</script>");
 html = html.replace('<script src="story.js"></script>', "<script>\n" + story + "\n</script>");
 html = html.replace('<script src="game.js"></script>', "<script>\n" + game + "\n</script>");

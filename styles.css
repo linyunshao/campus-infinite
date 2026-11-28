@@ -708,6 +708,15 @@ img { display: block; }
 .image-bubble { padding: 4px; display: flex; flex-direction: column; gap: 5px; cursor: zoom-in; }
 .image-bubble img { width: 212px; height: 142px; object-fit: cover; border-radius: 11px; }
 .image-bubble span { padding: 1px 5px 4px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.msg-meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  text-align: right;
+}
 
 .typing-msg { animation: none; }
 .typing-bubble { display: flex; align-items: center; gap: 4px; padding: 12px 14px; }
@@ -1056,7 +1065,7 @@ img { display: block; }
 .call-status { position: absolute; top: 38px; z-index: 2; color: var(--green); font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; }
 .call-screen.active .call-avatar { animation: none; width: 72px; height: 72px; font-size: 28px; }
 .call-subtitles { position: relative; z-index: 2; width: 82%; min-height: 120px; margin-top: 28px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
-.call-line { margin: 0; color: rgba(232, 255, 240, 0.8); font-family: var(--serif); font-size: 14.5px; line-height: 1.85; letter-spacing: 0.04em; animation: fade-in 0.3s ease; }
+.call-line { margin: 0; color: rgba(232, 255, 240, 0.8); font-family: var(--serif); font-size: 14.5px; line-height: 1.85; letter-spacing: 0.04em; }
 .call-hangup { position: relative; z-index: 2; margin-top: 14px; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 91, 106, 0.16); border: 1px solid rgba(255, 91, 106, 0.4); color: #ffb9bf; font-size: 12px; }
 .call-next {
   position: relative;

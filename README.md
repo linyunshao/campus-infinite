@@ -1,15 +1,18 @@
 # 四教 · 无限自习室
 
-一个**手机界面 + 图文互动 + 无限流**的校园后室互动小说 Demo。
+一个**全屏叙事 + 手机弹层 + 图文互动 + 无限流**的校园后室互动小说 Demo。
 对应赛题：**校园后室：熟悉空间的异常循环**。
+
+> **设定版本（2026-11-28）**：当前设定为 **307 教室 / B1 档案层**。  
+> 台本以 `../四教无限自习室-后室扩展台本.md` 为准，本 README 里的旧示例仅作历史参考。
 
 **在线体验**：<https://linyunshao.github.io/campus-infinite/>
 **单文件版**：<https://linyunshao.github.io/campus-infinite/campus-infinite.html>
 **代码仓库**：<https://github.com/linyunshao/campus-infinite>
 
 > 晚自习结束后，你从 309 出来。手机停在 22:07。
-> 林晚说她在 509 等你。
-> 可四教没有五楼。
+> 林晚说她在 307 等你。
+> 可四教的楼层图上，307 长期锁着。
 
 ---
 
@@ -92,14 +95,14 @@ wallpaper: "assets/wallpaper.jpg"
 ```js
 photos: {
   corridor: {
-    art: "assets/509door.jpg",   // 也可以是 https 外链
-    title: "509 的门",
-    caption: "照片里，走廊尽头多了一扇门。门牌：509。"
+    art: "assets/307door.jpg",   // 也可以是 https 外链
+    title: "307 的门",
+    caption: "照片里，走廊尽头多了一扇门。门牌：307。"
   }
 }
 ```
 
-把 `assets/509door.jpg` 放进去即可替换掉自绘的 509 门照片；其他照片同理。
+把 `assets/307door.jpg` 放进去即可替换掉自绘的 307 门照片；其他照片同理。
 
 ### 1. 改规则 / 照片 / 联系人
 
@@ -107,7 +110,7 @@ photos: {
 // story.js
 rules: {
   r1: { type: "red", text: "22:30 之后，本楼只有四层……" },
-  r6: { type: "black", text: "想离开，就一直按五楼。" }
+  r6: { type: "black", text: "想离开，就一直按档案层。" }
 },
 photos: {
   corridor: { art: "corridor", title: "走廊尽头", caption: "……", stamp: "22:07" }
@@ -124,7 +127,7 @@ l1_new: {
   loop: 1,                          // 属于第几次循环；变化时自动播放循环过场
   thread: "linwan",                 // 在哪个聊天里
   scene: "corridor",                // 背景插画
-  objective: "去 509",              // 任务页显示
+  objective: "去 307",              // 任务页显示
   hint: "打开相机看看",              // 提示
   addRules: ["r4"],                 // 进入时自动记录规则
   addPhotos: ["mirror"],            // 进入时自动解锁照片
@@ -132,10 +135,10 @@ l1_new: {
     { t: "them", text: "你来了。", delay: 900 },        // 对方消息
     { t: "me", text: "我来了。" },                       // 自己消息
     { t: "system", text: "第 2 次晚自习 · 22:07" },     // 系统消息
-    { t: "image", photo: "photo509", caption: "509 的门" } // 图片消息
+    { t: "image", photo: "photo307", caption: "307 的门" } // 图片消息
   ],
   choices: [
-    { label: "推开 509 的门", to: "l2_509" },
+    { label: "推开 307 的门", to: "l2_307" },
     { label: "关掉手机", ending: "escape" }
   ]
 }
@@ -246,7 +249,8 @@ WantedBy=multi-user.target
 ## 接下来优先做（按性价比）
 
 1. **把你的剧情大纲填进 `story.js`**：循环、规则、照片、来电、结局。
-2. 增加 1–2 张关键插画（509 内部、教室最后一排、镜中人）。
+2. 增加 1–2 张关键插画（307 内部、教室最后一排、镜中人）。
 3. 给结局加一张专属图 / 音效（WebAudio 合成即可）。
 4. 增加“手机电量/信号”随剧情变化，增加紧张感。
 5. 如果时间允许：加一个「AI 自由回复」入口（调用 OpenAI 兼容 API，断网回退预置），作为 AI 亮点。
+

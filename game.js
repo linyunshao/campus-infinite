@@ -26,6 +26,7 @@ window.addEventListener("unhandledrejection", function (e) {
   var S = window.STORY;
   var ART = window.ART || {};
   var ENDING_KEY = "campus-infinite-endings-v1";
+  var ARCHIVE_KEY = "campus-infinite-exploration-v1";
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
@@ -33,6 +34,11 @@ window.addEventListener("unhandledrejection", function (e) {
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   };
+  function highlight(text) {
+    return esc(text)
+      .replace(/(22:07|22:29|22:30|22:31|307|309|B1|值守-07|V-07|回声-00|未离楼|已离楼|不要回答|没有镜照时不要按第二次|不要说自己的名字|请离楼)/g, '<strong class="story-key">$1</strong>')
+      .replace(/(「[^「」]+」)/g, '<span class="dialogue-quote">$1</span>');
+  }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var artUrl = function (key) {
     if (!key) return "";
@@ -41,6 +47,19 @@ window.addEventListener("unhandledrejection", function (e) {
     var svg = ART[key] || ART.corridor || "";
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   };
+  function photoImage(p, className) {
+    var source = p.src || artUrl(p.art);
+    var fallback = p.src ? ' data-photo-fallback="' + esc(p.art || "") + '"' : "";
+    var cssClass = className ? ' class="' + esc(className) + '"' : "";
+    return '<img' + cssClass + ' alt="" src="' + esc(source) + '"' + fallback + '>';
+  }
+  document.addEventListener("error", function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== "IMG" || !img.hasAttribute("data-photo-fallback")) return;
+    var fallback = img.getAttribute("data-photo-fallback");
+    img.removeAttribute("data-photo-fallback");
+    img.src = artUrl(fallback);
+  }, true);
   var wallpaperUrl = function () {
     if (S.meta.wallpaper) return S.meta.wallpaper;
     return artUrl("wallpaper");
@@ -103,6 +122,10 @@ window.addEventListener("unhandledrejection", function (e) {
     notesUnlocked: false,
     thoughts: [],
     currentThought: "",
+    log: [],
+    phoneChat: null,
+    peek: null,
+    peekTimer: null,
     started: false,
     ending: null,
     ended: loadEndings(),
@@ -124,6 +147,345 @@ window.addEventListener("unhandledrejection", function (e) {
     hint: "",
     token: 0
   };
+
+  var timeline = [];
+  var archive;
+  try {
+    archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "null");
+  } catch (e) { archive = null; }
+  if (!archive || typeof archive !== "object" || !archive.nodes || !archive.rules || !archive.photos) {
+    archive = { nodes: {}, rules: {}, photos: {} };
+  }
+  if (!Array.isArray(archive.edges)) archive.edges = [];
+  if (!Array.isArray(archive.endingEdges)) archive.endingEdges = [];
+  if (!Array.isArray(archive.legacyNodes)) archive.legacyNodes = Object.keys(archive.nodes);
+  var pendingTransition = null;
+  var clueFlags = ["explore_map", "explore_notice", "explore_room", "card", "read_note", "compare12", "archive", "broadcast_key", "monitor_seen", "android_log", "android_listened", "tape", "saw_android", "counted3", "call_checked", "recorded_call", "heard_last", "ledger_seen", "ledger_photo", "inside_ledger", "phone_closed"];
+  var consequenceFlags = ["name_stolen", "name_signed", "name_erased", "name_cut", "android_erased", "signed_handover"];
+
+  function unionInto(target, values) {
+    (values || []).forEach(function (value) { if (target.indexOf(value) === -1) target.push(value); });
+  }
+
+  function rememberEntry(node) {
+    var entry = {
+      loop: state.loop, time: state.time, battery: state.battery,
+      loopKnown: state.loopKnown, notesUnlocked: state.notesUnlocked,
+      thread: state.thread, scene: state.scene, objective: state.objective, hint: state.hint,
+      flags: state.flags.slice(), rules: state.rules.slice(), photos: state.photos.slice()
+    };
+    var score = function (item) { return consequenceFlags.filter(function (flag) { return item.flags.indexOf(flag) !== -1; }).length; };
+    if (!node.entry || score(entry) < score(node.entry)) node.entry = entry;
+    if (!node.clues) node.clues = { flags: [], rules: [], photos: [] };
+    unionInto(node.clues.flags, entry.flags.filter(function (flag) { return clueFlags.indexOf(flag) !== -1; }));
+    unionInto(node.clues.rules, entry.rules);
+    unionInto(node.clues.photos, entry.photos);
+  }
+
+  function rememberEdge(from, to, label) {
+    if (!from || !to || !S.beats[from] || !S.beats[to]) return;
+    var exists = archive.edges.some(function (edge) { return edge.from === from && edge.to === to && edge.label === label; });
+    if (!exists) archive.edges.push({ from: from, to: to, label: label || "继续" });
+  }
+
+  function exploredEdges() {
+    var edges = archive.edges.slice();
+    function add(from, to, label) {
+      if (!archive.nodes[to] || !S.beats[to]) return;
+      if (!edges.some(function (e) { return e.from === from && e.to === to && e.label === label; })) {
+        edges.push({ from: from, to: to, label: label });
+      }
+    }
+    Object.keys(archive.nodes).forEach(function (id) {
+      if (archive.legacyNodes.indexOf(id) === -1) return;
+      var beat = S.beats[id];
+      if (!beat) return;
+      var lines = archive.nodes[id].lines || [];
+      var choices = beat.choices || [];
+      if (id === "r3_more") choices = S.beats.r3_decide.choices.concat([{ label: "返回上一组选项", to: "r3_decide" }]);
+      if (id === "r3_decide") choices = choices.concat([{ label: "查看更多选择或回大厅", to: "r3_more" }]);
+      choices.forEach(function (c) { if (c.to && lines.indexOf("选择：" + c.label) !== -1) add(id, c.to, c.label); });
+      if (id === "t7_photo" && lines.indexOf("选择：合上名字簿") !== -1) add(id, "t7_ledger", "合上名字簿");
+      if (beat.cameraAction && beat.cameraAction.next && lines.some(function (line) { return line.indexOf("照片：") === 0; })) add(id, beat.cameraAction.next, "拍照后");
+      if (beat.call && S.calls[beat.call]) {
+        ["onAccept", "onDecline"].forEach(function (key) {
+          var effect = S.calls[beat.call][key];
+          if (effect && effect.next && lines.indexOf("通话结束。") !== -1) add(id, effect.next, key === "onAccept" ? "接听后" : "挂断后");
+        });
+      }
+    });
+    return edges;
+  }
+
+  // 旧版只保存了已选的文字。沿这些记录重建实际可达的状态，不从全局相册倒灌未来线索。
+  function recoverLegacyEntry(target, edges) {
+    var initial = { loop: 1, time: S.meta.time || "22:07", battery: S.meta.battery || 12, loopKnown: false, notesUnlocked: false, flags: [], rules: [], photos: [] };
+    var queue = [{ id: S.meta.startBeat, data: initial }], seen = {}, cursor = 0, found = null;
+    var clues = { flags: [], rules: [], photos: [] };
+    function apply(data, effect) {
+      if (!effect) return;
+      unionInto(data.flags, effect.flags);
+      unionInto(data.rules, effect.addRules);
+      unionInto(data.photos, effect.addPhotos);
+      if (data.rules.length) data.notesUnlocked = true;
+    }
+    while (cursor < queue.length && cursor < 12000) {
+      var item = queue[cursor++], beat = S.beats[item.id];
+      if (!beat || !archive.nodes[item.id]) continue;
+      var data = JSON.parse(JSON.stringify(item.data));
+      var key = item.id + ":" + data.loop + ":" + [data.flags, data.rules, data.photos].map(function (a) { return a.slice().sort().join(","); }).join("|");
+      if (seen[key]) continue;
+      seen[key] = true;
+      if (item.id === target) {
+        var score = function (entry) { return consequenceFlags.filter(function (flag) { return entry.flags.indexOf(flag) !== -1; }).length; };
+        if (!found || score(data) < score(found)) found = data;
+        unionInto(clues.flags, data.flags.filter(function (flag) { return clueFlags.indexOf(flag) !== -1; }));
+        unionInto(clues.rules, data.rules);
+        unionInto(clues.photos, data.photos);
+      }
+      if (beat.loop && beat.loop !== data.loop) { data.loop = beat.loop; data.loopKnown = true; data.battery = Math.max(3, data.battery - 2); }
+      apply(data, beat);
+      (beat.messages || []).forEach(function (m) { if (m.t === "image" && m.photo) unionInto(data.photos, [m.photo]); });
+      edges.filter(function (edge) { return edge.from === item.id; }).forEach(function (edge) {
+        var next = JSON.parse(JSON.stringify(data));
+        var choices = item.id === "r3_more" ? S.beats.r3_decide.choices : (beat.choices || []);
+        var c = choices.filter(function (option) { return option.to === edge.to && option.label === edge.label; })[0];
+        if (c) {
+          if (c.show && !c.show(next)) return;
+          apply(next, c);
+        } else if (item.id === "t7_photo" && edge.to === "t7_ledger" && edge.label === "合上名字簿") {
+          // 兼容旧版名字簿的返回按钮。
+        } else if (beat.cameraAction && beat.cameraAction.next === edge.to) apply(next, beat.cameraAction);
+        else if (beat.call) {
+          var call = S.calls[beat.call];
+          var effect = edge.label === "挂断后" ? call.onDecline : call.onAccept;
+          if (!effect || effect.next !== edge.to) return;
+          apply(next, effect);
+        } else if (edge.to !== "r3_more" && item.id !== "r3_more") return;
+        queue.push({ id: edge.to, data: next });
+      });
+    }
+    if (found) {
+      unionInto(found.flags, clues.flags);
+      unionInto(found.rules, clues.rules);
+      unionInto(found.photos, clues.photos);
+      found.notesUnlocked = found.notesUnlocked || found.rules.length > 0;
+    }
+    return found;
+  }
+
+  function priorClues(id, legacy) {
+    var node = archive.nodes[id], clues = { flags: [], rules: [], photos: [] };
+    if (node && node.clues) {
+      unionInto(clues.flags, node.clues.flags);
+      unionInto(clues.rules, node.clues.rules);
+      unionInto(clues.photos, node.clues.photos);
+    }
+    if (legacy) {
+      unionInto(clues.flags, legacy.flags.filter(function (flag) { return clueFlags.indexOf(flag) !== -1; }));
+      unionInto(clues.rules, legacy.rules);
+      unionInto(clues.photos, legacy.photos);
+    }
+    return clues;
+  }
+
+  function saveArchive() {
+    try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch (e) {}
+  }
+
+  function rememberNode() {
+    if (!state.started || !state.beatId || !state.beat) return null;
+    if (!archive.nodes[state.beatId]) {
+      archive.nodes[state.beatId] = {
+        title: state.beat.objective || sceneName(state.scene),
+        scene: sceneName(state.scene),
+        lines: []
+      };
+    }
+    return archive.nodes[state.beatId];
+  }
+
+  function rememberLine(text) {
+    if (!text) return;
+    var node = rememberNode();
+    if (node && node.lines.indexOf(text) === -1) {
+      node.lines.push(text);
+      saveArchive();
+    }
+  }
+
+  function rememberAssets() {
+    if (!state.started) return;
+    state.rules.forEach(function (id) { if (S.rules[id]) archive.rules[id] = true; });
+    state.photos.forEach(function (id) { if (S.photos[id]) archive.photos[id] = true; });
+    saveArchive();
+  }
+
+  var snapshotFields = ["thread", "scene", "loop", "time", "battery", "flags", "rules", "photos", "messages", "unread", "seen", "loopKnown", "notesUnlocked", "thoughts", "currentThought", "log", "objective", "hint"];
+
+  function saveCheckpoint() {
+    if (!state.choices.length || state.ending) return;
+    var snapshot = {};
+    snapshotFields.forEach(function (key) { snapshot[key] = JSON.parse(JSON.stringify(state[key])); });
+    timeline.push({ id: state.beatId, title: state.objective || sceneName(state.scene), loop: state.loop, snapshot: snapshot, choices: state.choices.slice() });
+  }
+
+  function rewindTo(index) {
+    var point = timeline[index];
+    if (!point) return;
+    state.token += 1;
+    pendingTransition = null;
+    if (state.call && state.call.timer) clearTimeout(state.call.timer);
+    if (state.peekTimer) clearTimeout(state.peekTimer);
+    clearTimeout(showThought._timer);
+    snapshotFields.forEach(function (key) { state[key] = JSON.parse(JSON.stringify(point.snapshot[key])); });
+    state.beatId = point.id;
+    state.beat = S.beats[point.id];
+    state.choices = point.choices.slice();
+    state.busy = false;
+    state.typing = false;
+    state.waitingAdvance = false;
+    state.queue = [];
+    state.queueIndex = 0;
+    state.pendingNext = null;
+    state.cameraAction = null;
+    state.cameraUsed = false;
+    state.call = null;
+    state.viewer = null;
+    state.phoneChat = null;
+    state.peek = null;
+    state.ending = null;
+    state.app = "story";
+    var node = archive.nodes[point.id];
+    if (node) {
+      var legacy = archive.legacyNodes.indexOf(point.id) !== -1 ? recoverLegacyEntry(point.id, exploredEdges()) : null;
+      var clues = priorClues(point.id, legacy);
+      unionInto(state.flags, clues.flags);
+      unionInto(state.rules, clues.rules);
+      unionInto(state.photos, clues.photos);
+      state.notesUnlocked = state.notesUnlocked || state.rules.length > 0;
+      state.choices = choicesForBeat(state.beat, point.id);
+    }
+    timeline = timeline.slice(0, index + 1);
+    $("loopFlash").classList.remove("show");
+    if ($("thoughtCard")) $("thoughtCard").classList.remove("show");
+    closeRecord();
+    render();
+  }
+
+  function enterExploredNode(id) {
+    if (!archive.nodes[id] || !S.beats[id]) return;
+    var last = -1;
+    if (state.started) timeline.forEach(function (point, index) { if (point.id === id) last = index; });
+    if (last >= 0) { rewindTo(last); return; }
+    var node = archive.nodes[id];
+    var legacy = archive.legacyNodes.indexOf(id) !== -1 ? recoverLegacyEntry(id, exploredEdges()) : null;
+    var entry = node.entry ? JSON.parse(JSON.stringify(node.entry)) : legacy;
+    if (!entry) {
+      $("recordDescription").textContent = "旧记录缺少通往此节点的完整选择记录。请再游玩到这里一次，之后即可直接进入。";
+      return;
+    }
+    var clues = priorClues(id, legacy);
+    unionInto(entry.flags, clues.flags);
+    unionInto(entry.rules, clues.rules);
+    unionInto(entry.photos, clues.photos);
+    entry.notesUnlocked = entry.notesUnlocked || entry.rules.length > 0;
+    state.token += 1;
+    if (state.call && state.call.timer) clearTimeout(state.call.timer);
+    if (state.peekTimer) clearTimeout(state.peekTimer);
+    clearTimeout(showThought._timer);
+    ["loop", "time", "battery", "loopKnown", "notesUnlocked", "flags", "rules", "photos"].forEach(function (key) { state[key] = entry[key]; });
+    state.thread = entry.thread || "linwan";
+    state.scene = entry.scene || "corridor";
+    state.objective = entry.objective || "";
+    state.hint = entry.hint || "";
+    state.messages = {};
+    state.unread = {};
+    Object.keys(S.threads || {}).forEach(function (key) { state.messages[key] = []; state.unread[key] = 0; });
+    state.seen = { rules: 0, photos: 0, tasks: false };
+    state.log = [];
+    state.thoughts = [];
+    state.currentThought = "";
+    state.call = null;
+    state.viewer = null;
+    state.phoneChat = null;
+    state.peek = null;
+    state.ending = null;
+    state.started = true;
+    state.locked = false;
+    state.app = "story";
+    timeline = [];
+    pendingTransition = null;
+    $("intro").classList.add("hide");
+    $("loopFlash").classList.remove("show");
+    if ($("thoughtCard")) $("thoughtCard").classList.remove("show");
+    closeRecord();
+    markRunning();
+    playBeat(id);
+  }
+
+  function renderStoryTree() {
+    var edges = exploredEdges(), seen = {}, ids = Object.keys(archive.nodes).filter(function (id) { return !!S.beats[id]; });
+    function branch(id, label, depth) {
+      if (id.indexOf("ending:") === 0) {
+        var key = id.slice(7), ending = S.endings[key];
+        return ending && state.ended[key] ? '<li><div class="tree-node"><span class="tree-edge">' + esc(label) + '</span><button class="tree-enter" data-act="tree-ending" data-id="' + esc(key) + '">结局 · ' + esc(ending.title) + '</button></div></li>' : '';
+      }
+      var node = archive.nodes[id];
+      if (!node) return "";
+      var repeated = !!seen[id];
+      if (!repeated) seen[id] = true;
+      var children = repeated ? [] : edges.filter(function (edge) { return edge.from === id && archive.nodes[edge.to] && S.beats[edge.to]; }).concat(archive.endingEdges.filter(function (edge) { return edge.from === id && state.ended[edge.to.slice(7)]; }));
+      var detail = '<div class="tree-node"><span class="tree-edge">' + esc(label || "故事开始") + '</span><button class="tree-enter" data-act="tree-enter" data-id="' + esc(id) + '">' + esc(node.title || id) + (repeated ? ' ↩' : '') + '<small>进入此处 →</small></button><details class="tree-reading"><summary>查看已读内容</summary>' + (node.lines || []).map(function (line) { return '<p>' + highlight(line) + '</p>'; }).join('') + '</details></div>';
+      if (!children.length) return '<li>' + detail + '</li>';
+      return '<li><details class="tree-branch"' + (depth < 2 ? ' open' : '') + '><summary>展开 ' + children.length + ' 条去向</summary>' + detail + '<ul' + (depth >= 3 ? ' class="tree-flat"' : '') + '>' + children.map(function (edge) { return branch(edge.to, edge.label, depth + 1); }).join('') + '</ul></details></li>';
+    }
+    if (!ids.length) return '<p class="record-empty">开始探索后，已到达的剧情会显示在这里。</p>';
+    var html = '<ul class="story-tree">';
+    if (archive.nodes[S.meta.startBeat]) html += branch(S.meta.startBeat, "故事开始", 0);
+    ids.forEach(function (id) { if (!seen[id]) html += branch(id, "其他已探索节点", 0); });
+    return html + '</ul>';
+  }
+
+  function closeRecord() { $("recordModal").hidden = true; }
+
+  function openRecord(kind) {
+    if (kind === "clues") {
+      $("recordTitle").textContent = "本次的线索与照片";
+      $("recordDescription").textContent = "这里显示当前路线持有的记录。";
+      var currentRules = state.rules.filter(function (id) { return S.rules[id]; });
+      var currentPhotos = state.photos.filter(function (id) { return S.photos[id]; });
+      var content = '<h3>规则</h3>' + (currentRules.length ? currentRules.map(function (id) {
+        return '<p class="record-clue">' + highlight(S.rules[id].text) + '</p>';
+      }).join('') : '<p class="record-empty">尚未发现规则。</p>');
+      content += '<h3>照片</h3>' + (currentPhotos.length ? currentPhotos.map(function (id) {
+        var p = S.photos[id];
+        return '<button class="record-point" data-act="open-photo" data-id="' + esc(id) + '"><b>' + esc(p.title) + '</b><small>' + esc(p.caption || '') + '</small></button>';
+      }).join('') : '<p class="record-empty">尚未发现照片。</p>');
+      $("recordContent").innerHTML = content;
+      $("recordModal").hidden = false;
+      return;
+    }
+    var isHistory = kind === "history";
+    $("recordTitle").textContent = isHistory ? "剧情树 · 回溯" : "探索记录 · 剧情树";
+    $("recordDescription").textContent = isHistory
+      ? "展开分支，点击已探索节点进入。线索来自实际到达该节点的路线。"
+      : "展开分支并点击节点，即可进入游戏。汇合节点会合并已探索路线此前获得的线索。";
+    var html = "";
+    if (isHistory) {
+      html = renderStoryTree();
+    } else {
+      html = '<h3>已探索的剧情</h3>' + renderStoryTree();
+      var ruleIds = Object.keys(archive.rules).filter(function (id) { return S.rules[id]; });
+      var photoIds = Object.keys(archive.photos).filter(function (id) { return S.photos[id]; });
+      var endingIds = Object.keys(state.ended).filter(function (id) { return S.endings[id]; });
+      html += '<h3>已发现的规则</h3>' + (ruleIds.length ? ruleIds.map(function (id) { return '<p class="record-clue">' + highlight(S.rules[id].text) + '</p>'; }).join('') : '<p class="record-empty">尚未发现规则。</p>');
+      html += '<h3>已发现的照片</h3>' + (photoIds.length ? photoIds.map(function (id) { var p = S.photos[id]; return '<details class="record-entry"><summary>' + esc(p.title) + '</summary>' + photoImage(p) + '<p>' + esc(p.caption || '') + '</p></details>'; }).join('') : '<p class="record-empty">尚未发现照片。</p>');
+      html += '<h3>已解锁的结局</h3>' + (endingIds.length ? endingIds.map(function (id) { var e = S.endings[id]; return '<details class="record-entry"><summary>' + esc(e.title) + '</summary><p>' + esc(e.text).replace(/\n/g, '<br>') + '</p></details>'; }).join('') : '<p class="record-empty">尚未解锁结局。</p>');
+    }
+    $("recordContent").innerHTML = html;
+    $("recordModal").hidden = false;
+  }
 
   Object.keys(S.threads || {}).forEach(function (id) {
     state.messages[id] = [];
@@ -154,6 +516,7 @@ window.addEventListener("unhandledrejection", function (e) {
       if (S.rules[id] && !has(state.rules, id)) { state.rules.push(id); added = true; }
     });
     if (added && !state.notesUnlocked) unlockNotes();
+    if (added) rememberAssets();
   }
 
   function unlockNotes() {
@@ -171,6 +534,8 @@ window.addEventListener("unhandledrejection", function (e) {
     if (!text) return;
     state.currentThought = text;
     state.thoughts.push(text);
+    if (state.started) state.log.push({ kind: "thought", text: text });
+    rememberLine(text);
     var card = $("thoughtCard");
     if (card) {
       var p = card.querySelector("p");
@@ -186,6 +551,7 @@ window.addEventListener("unhandledrejection", function (e) {
     (ids || []).forEach(function (id) {
       if (S.photos[id] && !has(state.photos, id)) state.photos.push(id);
     });
+    if (ids && ids.length) rememberAssets();
   }
 
   function addFlags(ids) {
@@ -200,11 +566,17 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function updateStatus() {
-    $("statusTime").textContent = state.time;
-    $("signal").textContent = state.call && state.call.active ? "通话中" : "无服务";
-    $("batteryLabel").textContent = state.battery + "%";
-    $("batteryFill").style.width = Math.max(4, state.battery) + "%";
-    $("batteryFill").classList.toggle("low", state.battery <= 15);
+    var timeEl = $("statusTime");
+    var signalEl = $("signal");
+    var batteryEl = $("batteryLabel");
+    var fillEl = $("batteryFill");
+    if (timeEl) timeEl.textContent = state.time;
+    if (signalEl) signalEl.textContent = state.call && state.call.active ? "通话中" : "无服务";
+    if (batteryEl) batteryEl.textContent = state.battery + "%";
+    if (fillEl) {
+      fillEl.style.width = Math.max(4, state.battery) + "%";
+      fillEl.classList.toggle("low", state.battery <= 15);
+    }
   }
 
   function scrollChat() {
@@ -241,33 +613,196 @@ window.addEventListener("unhandledrejection", function (e) {
       '<div class="desk-foot">桌上的记录，是主角心里“记下来”的东西。</div>';
   }
 
-  /* ---------------- 主渲染 ---------------- */
+  /* ---------------- 全屏叙事主界面 ---------------- */
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  function threadName(id) {
+    var t = S.threads && S.threads[id];
+    return t ? t.name : "对方";
+  }
+
+  function sceneTitle(scene) {
+    var map = {
+      corridor: "走廊尽头",
+      classroom: "309 自习室",
+      lobby: "一楼大厅",
+      mirror: "四楼 · 消防镜",
+      stairs: "楼梯间",
+      rain: "雨里的校门"
+    };
+    return map[scene] || "四教";
+  }
+
+  function sceneEn(scene) {
+    var map = {
+      corridor: "THE FOURTH BUILDING / 2F",
+      classroom: "ROOM 309",
+      lobby: "LOBBY / 1F",
+      mirror: "FOURTH FLOOR / MIRROR",
+      stairs: "STAIRS",
+      rain: "OUTSIDE / RAIN"
+    };
+    return map[scene] || "THE FOURTH BUILDING";
+  }
+
+  function showPeek(thread, msg) {
+    if (!state.started || !msg || msg.t !== "them" || state.call || state.ending || (msg.meta || "").indexOf("记忆回放") !== -1) return;
+    state.peek = { thread: thread, msg: msg };
+    clearTimeout(state.peekTimer);
+    state.peekTimer = setTimeout(function () {
+      state.peek = null;
+      renderPhonePeek();
+    }, 5200);
+  }
+
+  function renderPhonePeek() {
+    var el = $("phonePeek");
+    if (!el) return;
+    if (!state.peek) { el.classList.remove("show"); el.innerHTML = ""; return; }
+    var t = S.threads[state.peek.thread] || { name: "消息" };
+    var m = state.peek.msg;
+    el.innerHTML = '<div class="peek-app"><span>消息 · 刚刚</span><em>' + esc(t.name) + "</em></div>" +
+      "<b>" + esc(m.meta || "剧情记录") + "</b>" +
+      "<p>" + esc(m.text || "") + "</p>";
+    el.classList.add("show");
+  }
+
+  function renderStoryLog() {
+    var el = $("storyText");
+    if (!el) return;
+    var list = state.log.slice(-90);
+    var html = list.map(function (entry) {
+      if (entry.kind === "thought") {
+        return '<div class="story-thought">' + highlight(entry.text) + "</div>";
+      }
+      var m = entry.msg || {};
+      if (m.t === "system") {
+        return '<div class="story-sys">' + highlight(m.text) + "</div>";
+      }
+      if (m.t === "image") {
+        var p = S.photos[m.photo];
+        if (!p) return "";
+        return '<button class="story-photo" data-act="open-photo" data-id="' + esc(m.photo) + '">' +
+          photoImage(p) + '<span>' + esc(m.caption || p.title) + "</span></button>";
+      }
+      var me = m.t === "me";
+      var name = me ? "我" : threadName(entry.thread);
+      var meta = m.meta ? '<em class="line-meta">' + esc(m.meta) + "</em>" : "";
+      return '<div class="story-line ' + (me ? "me" : "them") + '">' +
+        '<span class="speaker">' + esc(name) + '</span>' +
+        "<p>" + highlight(m.text || "") + meta + "</p></div>";
+    }).join("");
+    if (!html) html = '<div class="story-sys">22:07 · 走廊的灯亮着。</div>';
+    if (el._renderedStory !== html) {
+      el.innerHTML = html;
+      el._renderedStory = html;
+      el.scrollTop = el.scrollHeight;
+    }
+  }
+
+  function renderRulesSide() {
+    var el = $("rulesList");
+    if (!el) return;
+    setText("ruleCount", state.rules.length + " / " + Object.keys(S.rules).length);
+    if (!state.notesUnlocked) {
+      el.innerHTML = '<div class="notes-empty">还没有开始记录。<br>当许照意识到“需要记下来”时，这里会出现规则。</div>';
+      return;
+    }
+    if (!state.rules.length) {
+      el.innerHTML = '<div class="notes-empty">还没有记下任何规则。</div>';
+      return;
+    }
+    el.innerHTML = state.rules.map(function (id) {
+      var r = S.rules[id];
+      if (!r) return "";
+      return '<div class="rule ' + (r.type === "black" ? "black" : "red") + '">' +
+        "<span>" + (r.type === "black" ? "黑笔" : "红笔") + "</span>" + esc(r.text) + "</div>";
+    }).join("");
+  }
+
+  function renderPhotoRail() {
+    var el = $("photoRail");
+    if (!el) return;
+    var ids = ["corridor", "notebook", "outside"];
+    var got = state.photos.filter(function (id) { return ids.indexOf(id) !== -1; }).length;
+    setText("photoCount", got + " / 3");
+    el.innerHTML = ids.map(function (id, i) {
+      var p = S.photos[id];
+      if (!p) return "";
+      if (!has(state.photos, id)) {
+        return '<div class="photo-chip locked">' + ["①", "②", "③"][i] + "<br>未获得</div>";
+      }
+      return '<button class="photo-chip" data-act="open-photo" data-id="' + esc(id) + '">' +
+        photoImage(p) + '<b>' + ["①", "②", "③"][i] + "</b></button>";
+    }).join("");
+  }
+
+  function renderChoices() {
+    var wrap = $("advanceWrap");
+    var box = $("choices");
+    if (!wrap || !box) return;
+    wrap.innerHTML = "";
+    box.innerHTML = "";
+    if (state.call || state.ending) return;
+
+    if (state.waitingAdvance) {
+      wrap.innerHTML = '<button class="advance-btn" data-act="advance"><span>继续</span><i></i><em>点击查看下一条信息</em></button>';
+      return;
+    }
+    if (state.cameraAction) {
+      box.innerHTML = '<button class="choice" data-act="open-camera"><span class="num">◉</span>打开相机 · 拍下异常<span class="arrow">→</span></button>';
+      return;
+    }
+    if (!state.busy && state.choices.length) {
+      box.innerHTML = state.choices.map(function (c, i) {
+        return '<button class="choice" data-act="choice" data-i="' + i + '">' +
+          '<span class="num">' + (i + 1) + "</span>" + esc(c.label) + '<span class="arrow">→</span></button>';
+      }).join("");
+      return;
+    }
+    if (state.busy) {
+      wrap.innerHTML = '<div class="story-sys">正在输入…</div>';
+    }
+  }
+
+  function renderStoryPage() {
+    var b = state.beat || {};
+    var scene = b.scene || "corridor";
+    setText("loopLabel", state.loopKnown ? "第 " + state.loop + " 次晚自习" : "晚自习之后");
+    setText("clock", state.time);
+    setText("clueNum", state.rules.length);
+    setText("photoNum", state.photos.length);
+    setText("endingNum", Object.keys(state.ended).length + " / " + Object.keys(S.endings).length);
+    setText("place", sceneName(scene));
+    setText("placeEn", sceneEn(scene));
+    setText("sceneTitle", sceneTitle(scene));
+    setText("loopHint", state.loopKnown ? "LOOP " + state.loop : "");
+    setText("objective", state.objective || "先看看四周。");
+    setText("footerStatus", state.time + " / " + sceneTitle(scene) + (state.loopKnown ? " / LOOP " + state.loop : ""));
+    renderStoryLog();
+    renderChoices();
+    renderRulesSide();
+    renderPhotoRail();
+    renderPhonePeek();
+  }
 
   function render() {
     updateStatus();
-    var app = $("app");
-    if (!app) return;
-
-    if (state.locked) {
-      app.innerHTML = lockView();
-      renderOverlay();
-      renderDeskPanel();
-      return;
-    }
-
-    if (state.app === "home") app.innerHTML = homeView();
-    else if (state.app === "messages") app.innerHTML = messagesView();
-    else if (state.app === "photos") app.innerHTML = photosView();
-    else if (state.app === "notes") app.innerHTML = notesView();
-    else if (state.app === "tasks") app.innerHTML = tasksView();
-    else if (state.app === "camera") app.innerHTML = cameraView();
-    else if (state.app === "about") app.innerHTML = aboutView();
-    else app.innerHTML = homeView();
-
+    if (!state.started) return;
+    if (!state.ending) renderStoryPage();
     renderOverlay();
-    renderDeskPanel();
-    if (state.app === "messages") scrollChat();
+    if (state.ending) {
+      var intro = $("intro");
+      if (intro) intro.classList.add("hide");
+    }
   }
+
+  /* ---------------- 旧手机界面（保留给相机/来电/照片弹层） ---------------- */
+
 
   /* ---------------- 锁屏 / 桌面 ---------------- */
 
@@ -348,6 +883,7 @@ window.addEventListener("unhandledrejection", function (e) {
   function messageHTML(m, threadId, index, total) {
     if (!m) return "";
     var newClass = index === total - 1 && m.t !== "system" ? " new" : "";
+    var meta = m.meta ? '<span class="msg-meta">' + esc(m.meta) + "</span>" : "";
     if (m.t === "system") {
       return '<div class="sys' + (index === total - 1 ? " new" : "") + '">' + esc(m.text) + "</div>";
     }
@@ -356,13 +892,14 @@ window.addEventListener("unhandledrejection", function (e) {
       if (!p) return "";
       return '<div class="msg left' + newClass + '">' + avatarHTML(threadId, true) +
         '<button class="bubble image-bubble" data-act="open-photo" data-id="' + esc(m.photo) + '">' +
-        '<img alt="" src="' + artUrl(p.art) + '"><span>' + esc(m.caption || p.title) + "</span></button></div>";
+        photoImage(p) + '<span>' + esc(m.caption || p.title) + "</span>" +
+        meta + "</button></div>";
     }
     if (m.t === "me") {
-      return '<div class="msg right' + newClass + '"><div class="bubble">' + esc(m.text) + "</div></div>";
+      return '<div class="msg right' + newClass + '"><div class="bubble">' + esc(m.text) + meta + "</div></div>";
     }
     return '<div class="msg left' + newClass + '">' + avatarHTML(threadId, true) +
-      '<div class="bubble">' + esc(m.text) + "</div></div>";
+      '<div class="bubble">' + esc(m.text) + meta + "</div></div>";
   }
 
   function messagesView() {
@@ -416,7 +953,7 @@ window.addEventListener("unhandledrejection", function (e) {
         return '<div class="photo-card locked"><span class="lock-icon">▢</span><b>未解锁</b><small>在故事里拍下它</small></div>';
       }
       return '<button class="photo-card" data-act="open-photo" data-id="' + esc(id) + '">' +
-        '<img alt="" src="' + artUrl(p.art) + '"><span class="photo-stamp">' + esc(p.stamp || "") + "</span>" +
+        photoImage(p) + '<span class="photo-stamp">' + esc(p.stamp || "") + "</span>" +
         '<b>' + esc(p.title) + "</b><small>" + esc(p.caption) + "</small></button>";
     }).join("");
 
@@ -500,17 +1037,24 @@ window.addEventListener("unhandledrejection", function (e) {
       state.typing = false;
       state.queue = [];
       state.queueIndex = 0;
-      state.app = "messages";
-      // 拍照结果是“必须点开看”的信息：图片/文字 + 继续
+      state.app = "story";
       var firstPhoto = action.addPhotos && action.addPhotos[0];
       if (firstPhoto && S.photos[firstPhoto]) {
         appendMessage(state.thread, { t: "image", photo: firstPhoto, caption: action.system || "你拍下了一张照片。" });
       } else if (action.system) {
         appendMessage(state.thread, { t: "system", text: action.system });
       }
-      state.waitingAdvance = true;
-      state.pendingNext = action.next || null;
+      var token = state.token;
+      var cameraSource = state.beatId;
       render();
+      setTimeout(function () {
+        if (token !== state.token) return;
+        if (action.next) {
+          pendingTransition = { from: cameraSource, to: action.next, label: "拍照后" };
+          playBeat(action.next);
+        }
+        else { state.busy = false; render(); }
+      }, 1200);
       return;
     }
     toast("快门响了。取景框里什么也没有。");
@@ -525,7 +1069,7 @@ window.addEventListener("unhandledrejection", function (e) {
       '<h2>' + esc(S.meta.title) + "</h2>" +
       "<p>" + esc(S.meta.tagline) + "</p>" +
       '<p>一个关于四教 22:07 的校园怪谈。手机里的规则、照片和没发出去的话，也许能留下。</p>' +
-      '<div class="about-row"><span>已收集结局</span><b>' + Object.keys(state.ended).length + " / 4</b></div>" +
+      '<div class="about-row"><span>已收集结局</span><b>' + Object.keys(state.ended).length + " / " + Object.keys(S.endings).length + "</b></div>" +
       '<div class="about-row"><span>当前阶段</span><b>' + (state.loopKnown ? "第 " + state.loop + " 次" : "22:07") + "</b></div>" +
       '<p class="about-fine">故事、规则、照片都写在 story.js 里。替换它，就能换成你的无限流大纲。</p>' +
       '<button class="about-reset" data-act="reset-endings">清空结局记录</button>' +
@@ -534,15 +1078,57 @@ window.addEventListener("unhandledrejection", function (e) {
 
   /* ---------------- 覆盖层：来电 / 结局 / 照片 ---------------- */
 
+  function phoneChatView() {
+    var id = state.phoneChat;
+    if (!id) return "";
+    var t = S.threads[id] || { name: "消息", status: "" };
+    var msgs = (state.messages[id] || []).slice(-30);
+    var body = msgs.map(function (m) {
+      if (m.t === "system") return '<div class="phone-chat-line sys">' + esc(m.text) + "</div>";
+      if (m.t === "image") {
+        var p = S.photos[m.photo];
+        return p ? '<div class="phone-chat-line">[照片] ' + esc(m.caption || p.title) + "</div>" : "";
+      }
+      var me = m.t === "me";
+      return '<div class="phone-chat-line ' + (me ? "me" : "") + '">' + esc(m.text || "") +
+        (m.meta ? "<em>" + esc(m.meta) + "</em>" : "") + "</div>";
+    }).join("");
+    return '<div class="phone-chat">' +
+      '<div class="phone-chat-head"><div><b>' + esc(t.name) + "</b><small>" + esc(t.status || "") + '</small></div><span class="mono">22:07</span></div>' +
+      '<div class="phone-chat-body">' + (body || '<div class="phone-chat-line sys">暂无消息</div>') + "</div>" +
+      '<div class="phone-chat-foot">空心发送 · 只有手机里的东西会留下来</div></div>';
+  }
+
   function renderOverlay() {
+    var modal = $("phoneModal");
     var overlay = $("overlay");
+    var end = $("endingWrap");
     if (!overlay) return;
+
+    if (state.ending) {
+      if (end) {
+        end.innerHTML = endingView();
+        end.classList.add("show");
+      }
+      if (modal) modal.classList.remove("show");
+      return;
+    }
+    if (end) { end.classList.remove("show"); end.innerHTML = ""; }
+
     var html = "";
-    if (state.ending) html = endingView();
-    else if (state.call) html = callView();
+    if (state.call) html = callView();
     else if (state.viewer) html = viewerView();
-    overlay.innerHTML = html;
+    else if (state.phoneChat) html = phoneChatView();
+    else if (state.app === "camera") html = cameraView();
+
+    if (overlay._renderedOverlay !== html) {
+      overlay.innerHTML = html;
+      overlay._renderedOverlay = html;
+    }
     overlay.classList.toggle("show", !!html);
+    if (modal) modal.classList.toggle("show", !!html);
+    var close = document.querySelector(".phone-close");
+    if (close) close.style.display = state.call ? "none" : "block";
   }
 
   function callView() {
@@ -573,14 +1159,15 @@ window.addEventListener("unhandledrejection", function (e) {
     var e = S.endings[state.ending];
     if (!e) return "";
     return '<div class="ending-screen">' +
-      '<img class="ending-art" alt="" src="' + artUrl(e.art || "rain") + '">' +
+      photoImage(S.photos[e.art || "rain"] || { art: e.art || "rain" }, "ending-art") +
       '<div class="ending-shade"></div>' +
       '<div class="ending-copy">' +
       '<span class="ending-label">' + esc(e.label) + "</span>" +
       "<h2>" + esc(e.title) + "</h2>" +
       '<p class="ending-text">' + esc(e.text).replace(/\n/g, "<br>") + "</p>" +
       '<button class="ending-restart" data-act="reload">再走一次</button>' +
-      '<small class="ending-count">已收集结局 ' + Object.keys(state.ended).length + " / 4</small>" +
+      '<button class="ending-restart" data-act="open-history">回到之前的选择</button>' +
+      '<small class="ending-count">已收集结局 ' + Object.keys(state.ended).length + " / " + Object.keys(S.endings).length + "</small>" +
       "</div></div>";
   }
 
@@ -589,7 +1176,7 @@ window.addEventListener("unhandledrejection", function (e) {
     if (!p) return "";
     return '<div class="viewer-screen">' +
       '<div class="viewer-top"><button class="icon-btn light" data-act="close-photo" aria-label="关闭">✕</button><span>' + esc(p.title) + "</span></div>" +
-      '<div class="viewer-img"><img alt="" src="' + artUrl(p.art) + '"><span class="viewer-stamp">' + esc(p.stamp || "") + "</span></div>" +
+      '<div class="viewer-img">' + photoImage(p) + '<span class="viewer-stamp">' + esc(p.stamp || "") + "</span></div>" +
       '<p class="viewer-caption">' + esc(p.caption) + "</p></div>";
   }
 
@@ -599,6 +1186,11 @@ window.addEventListener("unhandledrejection", function (e) {
     if (!state.messages[thread]) state.messages[thread] = [];
     if (msg.t === "image" && msg.photo) addPhotos([msg.photo]);
     state.messages[thread].push(msg);
+    if (state.started) {
+      state.log.push({ kind: "msg", thread: thread, msg: msg });
+      rememberLine(msg.t === "image" ? "照片：" + (msg.caption || (S.photos[msg.photo] || {}).title || "") : (msg.t === "them" ? threadName(thread) + "：" : msg.t === "me" ? "我：" : "") + (msg.text || ""));
+      if (msg.t === "them") showPeek(thread, msg);
+    }
     if (msg.t === "them" && (state.app !== "messages" || state.thread !== thread)) {
       state.unread[thread] = (state.unread[thread] || 0) + 1;
     }
@@ -612,8 +1204,9 @@ window.addEventListener("unhandledrejection", function (e) {
     state.battery = Math.max(3, state.battery - 2);
     if (first) {
       state.loopKnown = true;
+      var loopToken = state.token;
       setTimeout(function () {
-        showThought("等等。我明明已经下过楼了……为什么又是 22:07？");
+        if (loopToken === state.token) showThought("等等。我明明已经下过楼了……为什么又是 22:07？");
       }, 1800);
     }
   }
@@ -649,6 +1242,11 @@ window.addEventListener("unhandledrejection", function (e) {
     state.objective = beat.objective || state.objective;
     state.hint = beat.hint || "";
     state.seen.tasks = false;
+    var node = rememberNode();
+    if (pendingTransition && pendingTransition.to === id) rememberEdge(pendingTransition.from, id, pendingTransition.label);
+    pendingTransition = null;
+    if (node) rememberEntry(node);
+    saveArchive();
     applyEffects(beat);
     if (beat.thought) showThought(beat.thought);
 
@@ -661,14 +1259,8 @@ window.addEventListener("unhandledrejection", function (e) {
         if (token === state.token) runBeat(beat, token);
       });
     } else {
-      setTimeout(function () {
-        if (token === state.token) runBeat(beat, token);
-      }, 280);
+      runBeat(beat, token);
     }
-  }
-
-  function isInfoMessage(msg) {
-    return msg.t === "system" || msg.t === "image" || msg.gate === true;
   }
 
   function runBeat(beat, token) {
@@ -678,16 +1270,19 @@ window.addEventListener("unhandledrejection", function (e) {
     state.waitingAdvance = false;
     state.typing = false;
     state.busy = true;
+    if (!state.queue.length) {
+      finishQueue(beat, token);
+      return;
+    }
     setTimeout(function () {
       if (token === state.token) nextQueuedMessage(beat, token);
-    }, 300);
+    }, 70);
   }
 
   function nextQueuedMessage(beat, token) {
     if (token !== state.token) return;
     if (state.queueIndex >= state.queue.length) { finishQueue(beat, token); return; }
     var current = state.queue[state.queueIndex];
-    var info = isInfoMessage(current);
     state.typing = true;
     state.waitingAdvance = false;
     state.busy = true;
@@ -697,20 +1292,12 @@ window.addEventListener("unhandledrejection", function (e) {
       state.typing = false;
       state.queueIndex += 1;
       appendMessage(state.thread, current);
-      if (info) {
-        // 规则、照片、线索：必须点一下继续，确保玩家看到了
-        state.waitingAdvance = true;
-        state.busy = true;
-        render();
-      } else {
-        // 普通对话：一次发完，不必逐条点击
-        state.waitingAdvance = false;
-        render();
-        setTimeout(function () {
-          if (token === state.token) nextQueuedMessage(beat, token);
-        }, 180);
-      }
-    }, info ? Math.min(current.delay || 620, 900) : Math.min(current.delay || 400, 420));
+      state.waitingAdvance = false;
+      render();
+      setTimeout(function () {
+        if (token === state.token) nextQueuedMessage(beat, token);
+      }, 1000);
+    }, 150);
   }
 
   function advanceMessage() {
@@ -732,15 +1319,23 @@ window.addEventListener("unhandledrejection", function (e) {
     nextQueuedMessage(beat, token);
   }
 
+  function choicesForBeat(beat, id) {
+    var availableChoices = (id === "r3_more" ? S.beats.r3_decide.choices : (beat.choices || [])).filter(function (c) {
+      return !c.show || c.show(state);
+    });
+    if (id === "r3_more") return availableChoices.slice(2).concat([{ label: "返回上一组选项", to: "r3_decide" }]);
+    if (id === "r3_decide" && availableChoices.length > 3) return availableChoices.slice(0, 2).concat([{ label: "查看更多选择或回大厅", to: "r3_more" }]);
+    return availableChoices;
+  }
+
   function finishQueue(beat, token) {
     if (token !== state.token) return;
     state.waitingAdvance = false;
     state.busy = false;
     if (beat.call) { startCall(beat.call, token); return; }
     if (beat.cameraAction) { state.cameraAction = beat.cameraAction; render(); return; }
-    state.choices = (beat.choices || []).filter(function (c) {
-      return !c.show || c.show(state);
-    });
+    state.choices = choicesForBeat(beat, state.beatId);
+    saveCheckpoint();
     render();
   }
 
@@ -748,24 +1343,28 @@ window.addEventListener("unhandledrejection", function (e) {
     if (state.busy || state.call || state.ending) return;
     var c = state.choices[index];
     if (!c) return;
+    rememberLine("选择：" + c.label);
     state.choices = [];
     state.busy = true;
-    appendMessage(state.thread, { t: "me", text: c.label });
+    if (c.say) appendMessage(state.thread, { t: "me", text: c.say });
     applyEffects(c);
     if (c.thought) showThought(c.thought);
     render();
 
+    var choiceToken = state.token;
     setTimeout(function () {
-      if (c.ending) { showEnding(c.ending); return; }
+      if (choiceToken !== state.token) return;
+      if (c.ending) { showEnding(c.ending, c.label); return; }
       if (c.loop && c.loop !== state.loop) {
+        pendingTransition = { from: state.beatId, to: c.to, label: c.label };
         applyLoop(c.loop);
-        flashLoop(c.loop, function () { playBeat(c.to); });
+        flashLoop(c.loop, function () { if (choiceToken === state.token) playBeat(c.to); });
         return;
       }
-      if (c.to) { playBeat(c.to); return; }
+      if (c.to) { pendingTransition = { from: state.beatId, to: c.to, label: c.label }; playBeat(c.to); return; }
       state.busy = false;
       render();
-    }, 650);
+    }, 180);
   }
 
   function startCall(callId, token) {
@@ -816,15 +1415,27 @@ window.addEventListener("unhandledrejection", function (e) {
     if (effects && effects.thought) showThought(effects.thought);
     render();
     if (effects && effects.next) {
-      setTimeout(function () { playBeat(effects.next); }, 500);
+      var callToken = state.token;
+      var callSource = state.beatId;
+      setTimeout(function () {
+        if (callToken === state.token) {
+          pendingTransition = { from: callSource, to: effects.next, label: accepted ? "接听后" : "挂断后" };
+          playBeat(effects.next);
+        }
+      }, 500);
     } else {
       state.busy = false;
       render();
     }
   }
 
-  function showEnding(key) {
+  function showEnding(key, choiceLabel) {
+    if (has(state.flags, "name_stolen") || has(state.flags, "name_signed") || has(state.flags, "name_erased")) key = "borrowed";
     if (!S.endings[key]) return;
+    if (state.beatId && !archive.endingEdges.some(function (edge) { return edge.from === state.beatId && edge.to === "ending:" + key && edge.label === choiceLabel; })) {
+      archive.endingEdges.push({ from: state.beatId, to: "ending:" + key, label: choiceLabel || "进入结局" });
+      saveArchive();
+    }
     state.ending = key;
     state.ended[key] = true;
     saveEndings();
@@ -859,11 +1470,20 @@ window.addEventListener("unhandledrejection", function (e) {
     render();
   }
 
-  function unlock() {
+  function startGame(beatId) {
+    state.started = true;
     state.locked = false;
-    state.app = "home";
+    state.app = "story";
+    var intro = $("intro");
+    if (intro) intro.classList.add("hide");
     markRunning();
+    var id = beatId || (S.meta && S.meta.startBeat);
+    if (id) playBeat(id);
     render();
+  }
+
+  function unlock() {
+    startGame();
   }
 
   function markRunning() {
@@ -906,6 +1526,44 @@ window.addEventListener("unhandledrejection", function (e) {
     if (!t) return;
     var act = t.getAttribute("data-act");
     if (act === "unlock") { unlock(); return; }
+    if (act === "start") { startGame(); return; }
+    if (act === "open-history") { openRecord("history"); return; }
+    if (act === "open-archive") { openRecord("archive"); return; }
+    if (act === "open-clues") { openRecord("clues"); return; }
+    if (act === "close-record") { closeRecord(); return; }
+    if (act === "rewind") { rewindTo(parseInt(t.getAttribute("data-i"), 10)); return; }
+    if (act === "tree-enter") { enterExploredNode(t.getAttribute("data-id")); return; }
+    if (act === "tree-ending") {
+      var endingId = t.getAttribute("data-id");
+      if (!state.ended[endingId] || !S.endings[endingId]) return;
+      state.token += 1;
+      if (state.call && state.call.timer) clearTimeout(state.call.timer);
+      state.call = null;
+      state.started = true;
+      state.ending = endingId;
+      state.choices = [];
+      state.busy = true;
+      $("intro").classList.add("hide");
+      closeRecord();
+      render();
+      return;
+    }
+    if (act === "open-camera") { state.app = "camera"; renderOverlay(); return; }
+    if (act === "open-peek") {
+      if (state.peek) {
+        state.viewer = null;
+        state.phoneChat = state.peek.thread;
+        renderOverlay();
+      }
+      return;
+    }
+    if (act === "close-phone") {
+      state.viewer = null;
+      state.phoneChat = null;
+      if (state.app === "camera") state.app = "story";
+      renderOverlay();
+      return;
+    }
     if (act === "lock-open") {
       state.locked = false;
       openApp(t.getAttribute("data-app"), t.getAttribute("data-thread") || "");
@@ -922,13 +1580,14 @@ window.addEventListener("unhandledrejection", function (e) {
     }
     if (act === "choice") { choose(parseInt(t.getAttribute("data-i"), 10)); return; }
     if (act === "advance") { advanceMessage(); return; }
-    if (act === "open-photo") { state.viewer = t.getAttribute("data-id"); renderOverlay(); return; }
+    if (act === "open-photo") { if (!$("recordModal").hidden) closeRecord(); state.viewer = t.getAttribute("data-id"); renderOverlay(); return; }
     if (act === "close-photo") { state.viewer = null; renderOverlay(); return; }
     if (act === "capture") { capture(); return; }
     if (act === "call-accept") { acceptCall(); return; }
     if (act === "call-decline") { finishCall(false); return; }
     if (act === "call-hangup") { finishCall(true); return; }
     if (act === "reload") { location.reload(); return; }
+    if (act === "restart") { location.reload(); return; }
     if (act === "reset-endings") {
       state.ended = {};
       saveEndings();
@@ -939,19 +1598,20 @@ window.addEventListener("unhandledrejection", function (e) {
   });
 
   document.addEventListener("keydown", function (e) {
+    if (!$("recordModal").hidden && e.key !== "Escape") return;
     if (e.key === "Escape") {
+      if (!$("recordModal").hidden) { closeRecord(); return; }
       if (state.viewer) { state.viewer = null; renderOverlay(); return; }
-      if (!state.locked && state.app !== "home" && !state.call && !state.ending) {
-        state.app = "home"; render();
-      }
+      if (state.phoneChat) { state.phoneChat = null; renderOverlay(); return; }
+      if (state.app === "camera") { state.app = "story"; renderOverlay(); return; }
       return;
     }
-    if ((e.key === "Enter" || e.key === " ") && !state.locked && state.app === "messages" && state.waitingAdvance) {
+    if ((e.key === "Enter" || e.key === " ") && state.started && state.waitingAdvance && !state.call) {
       e.preventDefault();
       advanceMessage();
       return;
     }
-    if (state.locked || state.app !== "messages" || state.busy || state.call || state.ending) return;
+    if (!state.started || state.busy || state.call || state.ending) return;
     var n = parseInt(e.key, 10);
     if (n >= 1 && n <= state.choices.length) choose(n - 1);
   });
@@ -969,52 +1629,50 @@ window.addEventListener("unhandledrejection", function (e) {
       selfTest();
       return;
     }
-    render();
 
-    if (params.get("ending")) {
-      state.locked = false;
-      state.app = "home";
-      state.ending = params.get("ending");
-      state.ended[state.ending] = true;
-      saveEndings();
-      render();
-      return;
-    }
-    if (params.get("beat")) {
-      state.locked = false;
-      state.started = true;
-      playBeat(params.get("beat"));
-      return;
-    }
-    if (params.get("app")) {
-      state.locked = false;
-      openApp(params.get("app"));
-      return;
-    }
-    if (params.get("photo")) {
-      state.locked = false;
-      state.app = "photos";
-      var pid = params.get("photo");
-      if (S.photos[pid] && !has(state.photos, pid)) state.photos.push(pid);
-      state.viewer = S.photos[pid] ? pid : null;
-      render();
-      return;
-    }
-    if (params.get("unlock") === "1") {
-      state.locked = false;
-      state.app = "home";
-      render();
-      return;
-    }
+    var intro = $("intro");
+    function hideIntro() { if (intro) intro.classList.add("hide"); }
 
     window.__phone = {
       state: state,
       render: render,
       playBeat: playBeat,
-      openApp: openApp,
       choose: choose,
+      startGame: startGame,
       story: S
     };
+
+    if (params.get("ending")) {
+      state.started = true;
+      state.locked = false;
+      state.ending = params.get("ending");
+      state.ended[state.ending] = true;
+      saveEndings();
+      hideIntro();
+      render();
+      return;
+    }
+    if (params.get("beat")) {
+      startGame(params.get("beat"));
+      return;
+    }
+    if (params.get("photo")) {
+      state.started = true;
+      state.locked = false;
+      var pid = params.get("photo");
+      if (S.photos[pid] && !has(state.photos, pid)) state.photos.push(pid);
+      state.viewer = S.photos[pid] ? pid : null;
+      hideIntro();
+      render();
+      return;
+    }
+    if (params.get("unlock") === "1" || params.get("app")) {
+      startGame();
+      return;
+    }
+
+    // 默认停留在开场页
+    render();
   }
 
   document.addEventListener("DOMContentLoaded", boot);
