@@ -8,10 +8,11 @@
 window.STORY = {
   meta: {
     title: "四教 · 无限自习室",
-    tagline: "第 7 次晚自习",
+    tagline: "晚自习结束之后",
     date: "11 月 28 日 · 星期六",
     time: "22:07",
     battery: 12,
+    wallpaper: "", // 留空使用 art.js 里的正常壁纸；也可以填自己的图片路径，如 "assets/wallpaper.jpg"
     startBeat: "l1_intro",
     lockNotifications: [
       { app: "messages", thread: "linwan", title: "林晚", text: "你还在四教吗？", time: "刚刚" },
@@ -69,7 +70,7 @@ window.STORY = {
         { text: "还有，别坐最后一排靠窗。" },
         { text: "去吧。这次别又忘了。" }
       ],
-      onAccept: { addRules: ["r2", "r3", "r5"], flags: ["called"], next: "l1_after_call" },
+      onAccept: { addRules: ["r2", "r3", "r5"], flags: ["called"], next: "l1_after_call", thought: "他的声音……不像第一次打这个电话。" },
       onDecline: { flags: ["declined"], next: "l1_after_decline" }
     }
   },
@@ -83,7 +84,7 @@ window.STORY = {
       objective: "弄清林晚为什么说她在 509",
       hint: "回复林晚",
       messages: [
-        { t: "system", text: "第 1 次晚自习 · 22:07" },
+        { t: "system", text: "22:07 · 四教 2F 走廊" },
         { t: "them", text: "你还在四教吗？", delay: 900 },
         { t: "them", text: "我在 509 等你。", delay: 1000 },
         { t: "them", text: "别坐最后一排靠窗。", delay: 1100 }
@@ -111,6 +112,7 @@ window.STORY = {
         addRules: ["r1", "r4"],
         system: "照片里，走廊尽头多了一扇门。门牌：509。",
         toast: "相册已更新：走廊尽头",
+        thought: "这些规则……我得记下来。要是再忘，就真的走不出去了。",
         next: "l1_camera_done"
       }
     },

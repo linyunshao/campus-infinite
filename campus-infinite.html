@@ -89,6 +89,112 @@ img { display: block; }
   white-space: nowrap;
 }
 
+/* ---------------- 桌面端随身记录（利用页面空白） ---------------- */
+
+.desk-panel {
+  position: absolute;
+  right: max(28px, 3.4vw);
+  top: 15vh;
+  width: 306px;
+  max-height: 72vh;
+  overflow-y: auto;
+  padding: 20px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(18, 29, 22, 0.78), rgba(6, 11, 8, 0.84));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px);
+  z-index: 3;
+  scrollbar-width: none;
+}
+.desk-panel::-webkit-scrollbar { display: none; }
+
+.desk-head { display: flex; flex-direction: column; gap: 5px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.desk-head span { color: var(--green); font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; }
+.desk-head b { color: var(--ink); font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: 0.06em; }
+
+.desk-block { margin-top: 16px; }
+.desk-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.desk-label span { color: var(--muted); font-size: 9.5px; letter-spacing: 0.16em; }
+.desk-label em { color: var(--faint); font-family: var(--mono); font-size: 8px; font-style: normal; letter-spacing: 0.08em; }
+
+.desk-thought {
+  margin: 0;
+  min-height: 52px;
+  padding-left: 11px;
+  border-left: 2px solid rgba(183, 255, 203, 0.45);
+  color: #dcebe0;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+}
+
+.desk-rule {
+  margin-bottom: 6px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 10.5px;
+  line-height: 1.65;
+  color: #c8d7cd;
+}
+.desk-rule span { display: block; margin-bottom: 2px; font-size: 8px; letter-spacing: 0.14em; opacity: 0.7; }
+.desk-rule.red { background: rgba(255, 91, 106, 0.06); border-color: rgba(255, 91, 106, 0.18); }
+.desk-rule.red span { color: var(--red); }
+.desk-rule.black { background: rgba(255, 255, 255, 0.025); border-color: rgba(255, 255, 255, 0.09); color: var(--faint); }
+.desk-rule.black span { color: #b6c4ba; }
+
+.desk-locked {
+  padding: 16px 13px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--faint);
+  font-size: 10.5px;
+  line-height: 1.85;
+}
+.desk-empty { color: var(--faint); font-size: 10.5px; }
+.desk-objective { margin: 0; color: #d3e2d8; font-size: 11.5px; line-height: 1.7; }
+
+.desk-open {
+  width: 100%;
+  margin-top: 16px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(183, 255, 203, 0.22);
+  background: rgba(183, 255, 203, 0.06);
+  color: #dffbe8;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  transition: background 0.16s ease;
+}
+.desk-open:hover { background: rgba(183, 255, 203, 0.12); }
+
+.desk-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); color: #4e6256; font-size: 9px; line-height: 1.7; }
+
+/* 手机内的“内心独白” */
+.thought-card {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 44px;
+  z-index: 24;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(183, 255, 203, 0.22);
+  background: rgba(7, 13, 9, 0.92);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.thought-card.show { opacity: 1; transform: none; }
+.thought-card span { display: block; margin-bottom: 4px; color: var(--green); font-family: var(--mono); font-size: 8px; letter-spacing: 0.2em; }
+.thought-card p { margin: 0; color: #dcebe0; font-family: var(--serif); font-size: 12px; line-height: 1.8; }
+
 /* ---------------- 手机外壳 ---------------- */
 
 .phone {
@@ -1034,6 +1140,10 @@ img { display: block; }
 
 /* ---------------- 响应式 ---------------- */
 
+@media (max-width: 1180px) {
+  .desk-panel { display: none; }
+}
+
 @media (max-width: 1120px) {
   .stage-label { display: none; }
 }
@@ -1066,6 +1176,8 @@ img { display: block; }
       <em>手机界面 / 图文互动 / 多结局</em>
     </div>
 
+    <aside class="desk-panel" id="deskPanel" aria-label="随身记录"></aside>
+
     <div class="phone" id="phone">
       <div class="phone-frame">
         <div class="screen" id="screen">
@@ -1083,6 +1195,10 @@ img { display: block; }
           <div class="home-indicator" aria-hidden="true"></div>
 
           <div class="notifications" id="notifications" aria-live="polite"></div>
+          <div class="thought-card" id="thoughtCard" aria-live="polite">
+            <span>内心独白</span>
+            <p></p>
+          </div>
           <div class="overlay" id="overlay"></div>
           <div class="phone-toast" id="phoneToast" role="status"></div>
           <div class="loop-flash" id="loopFlash" aria-hidden="true"></div>
@@ -1342,6 +1458,32 @@ img { display: block; }
     grain()
   );
 
+  ART.wallpaper = svg(
+    '<defs>' +
+    '<linearGradient id="wsky" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#31445f"/><stop offset="0.38" stop-color="#687d99"/><stop offset="0.65" stop-color="#c9a295"/><stop offset="0.82" stop-color="#efd0af"/><stop offset="1" stop-color="#f6e2c8"/>' +
+    "</linearGradient>" +
+    '<linearGradient id="wm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#415269"/><stop offset="1" stop-color="#263545"/></linearGradient>' +
+    '<linearGradient id="wm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3d50"/><stop offset="1" stop-color="#1a2836"/></linearGradient>' +
+    '<linearGradient id="wm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2c3b"/><stop offset="1" stop-color="#101b26"/></linearGradient>' +
+    "</defs>" +
+    '<rect width="800" height="1100" fill="url(#wsky)"/>' +
+    '<circle cx="560" cy="690" r="120" fill="#ffe7c7" opacity="0.32" filter="url(#soft)"/>' +
+    '<circle cx="560" cy="690" r="52" fill="#fff0d8" opacity="0.85"/>' +
+    '<g fill="#fff4e5" opacity="0.26">' +
+    '<ellipse cx="210" cy="300" rx="120" ry="26"/><ellipse cx="300" cy="330" rx="80" ry="18"/>' +
+    '<ellipse cx="590" cy="250" rx="145" ry="24"/><ellipse cx="500" cy="280" rx="80" ry="16"/>' +
+    "</g>" +
+    '<g fill="#ffe9d1" opacity="0.8"><circle cx="130" cy="120" r="1.6"/><circle cx="250" cy="80" r="1.2"/><circle cx="420" cy="150" r="1.4"/><circle cx="620" cy="110" r="1.1"/><circle cx="710" cy="220" r="1.6"/><circle cx="90" cy="250" r="1.2"/></g>' +
+    '<g stroke="#36485c" stroke-width="2" fill="none" opacity="0.55"><path d="M150 500 q10 -8 20 0 q10 -8 20 0"/><path d="M230 540 q8 -6 16 0 q8 -6 16 0"/></g>' +
+    '<path d="M0 760 L120 650 L220 700 L330 610 L440 700 L540 660 L660 720 L800 650 L800 1100 L0 1100 Z" fill="url(#wm1)" opacity="0.92"/>' +
+    '<path d="M0 850 L150 760 L260 810 L380 730 L500 800 L620 760 L760 820 L800 800 L800 1100 L0 1100 Z" fill="url(#wm2)"/>' +
+    '<path d="M0 980 L140 900 L280 950 L420 880 L560 940 L700 890 L800 930 L800 1100 L0 1100 Z" fill="url(#wm3)"/>' +
+    '<path d="M0 1040 Q200 1000 400 1015 T800 1030 L800 1100 L0 1100 Z" fill="#0d1720"/>' +
+    '<rect width="800" height="1100" filter="url(#grain)" opacity="0.28"/>' +
+    '<rect width="800" height="1100" fill="url(#vig)" opacity="0.45"/>'
+  );
+
   window.ART = ART;
 })();
 
@@ -1357,10 +1499,11 @@ img { display: block; }
 window.STORY = {
   meta: {
     title: "四教 · 无限自习室",
-    tagline: "第 7 次晚自习",
+    tagline: "晚自习结束之后",
     date: "11 月 28 日 · 星期六",
     time: "22:07",
     battery: 12,
+    wallpaper: "", // 留空使用 art.js 里的正常壁纸；也可以填自己的图片路径，如 "assets/wallpaper.jpg"
     startBeat: "l1_intro",
     lockNotifications: [
       { app: "messages", thread: "linwan", title: "林晚", text: "你还在四教吗？", time: "刚刚" },
@@ -1418,7 +1561,7 @@ window.STORY = {
         { text: "还有，别坐最后一排靠窗。" },
         { text: "去吧。这次别又忘了。" }
       ],
-      onAccept: { addRules: ["r2", "r3", "r5"], flags: ["called"], next: "l1_after_call" },
+      onAccept: { addRules: ["r2", "r3", "r5"], flags: ["called"], next: "l1_after_call", thought: "他的声音……不像第一次打这个电话。" },
       onDecline: { flags: ["declined"], next: "l1_after_decline" }
     }
   },
@@ -1432,7 +1575,7 @@ window.STORY = {
       objective: "弄清林晚为什么说她在 509",
       hint: "回复林晚",
       messages: [
-        { t: "system", text: "第 1 次晚自习 · 22:07" },
+        { t: "system", text: "22:07 · 四教 2F 走廊" },
         { t: "them", text: "你还在四教吗？", delay: 900 },
         { t: "them", text: "我在 509 等你。", delay: 1000 },
         { t: "them", text: "别坐最后一排靠窗。", delay: 1100 }
@@ -1460,6 +1603,7 @@ window.STORY = {
         addRules: ["r1", "r4"],
         system: "照片里，走廊尽头多了一扇门。门牌：509。",
         toast: "相册已更新：走廊尽头",
+        thought: "这些规则……我得记下来。要是再忘，就真的走不出去了。",
         next: "l1_camera_done"
       }
     },
@@ -1680,6 +1824,13 @@ window.addEventListener("unhandledrejection", function (e) {
     var svg = ART[key] || ART.corridor || "";
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   };
+  var wallpaperUrl = function () {
+    if (S.meta.wallpaper) return S.meta.wallpaper;
+    return artUrl("wallpaper");
+  };
+  var loopPill = function () {
+    return state.loopKnown ? '<span class="loop-pill">LOOP ' + state.loop + "</span>" : "";
+  };
   var appName = function (id) {
     var app = (S.meta.apps || []).filter(function (a) { return a.id === id; })[0];
     return app ? app.name : id;
@@ -1731,6 +1882,10 @@ window.addEventListener("unhandledrejection", function (e) {
     messages: {},
     unread: {},
     seen: { rules: 0, photos: 0, tasks: false },
+    loopKnown: false,
+    notesUnlocked: false,
+    thoughts: [],
+    currentThought: "",
     started: false,
     ending: null,
     ended: loadEndings(),
@@ -1772,9 +1927,37 @@ window.addEventListener("unhandledrejection", function (e) {
   function has(arr, v) { return arr.indexOf(v) !== -1; }
 
   function addRules(ids) {
+    var added = false;
     (ids || []).forEach(function (id) {
-      if (S.rules[id] && !has(state.rules, id)) state.rules.push(id);
+      if (S.rules[id] && !has(state.rules, id)) { state.rules.push(id); added = true; }
     });
+    if (added && !state.notesUnlocked) unlockNotes();
+  }
+
+  function unlockNotes() {
+    if (state.notesUnlocked) return;
+    state.notesUnlocked = true;
+    state.seen.rules = state.rules.length;
+    toast("手机里多了一个「备忘录」。");
+    if (!state.currentThought) {
+      showThought("这些东西不对劲。我得找个地方记下来——手机还能用。");
+    }
+    render();
+  }
+
+  function showThought(text) {
+    if (!text) return;
+    state.currentThought = text;
+    state.thoughts.push(text);
+    var card = $("thoughtCard");
+    if (card) {
+      var p = card.querySelector("p");
+      if (p) p.textContent = text;
+      card.classList.add("show");
+      clearTimeout(showThought._timer);
+      showThought._timer = setTimeout(function () { card.classList.remove("show"); }, 7000);
+    }
+    renderDeskPanel();
   }
 
   function addPhotos(ids) {
@@ -1807,6 +1990,35 @@ window.addEventListener("unhandledrejection", function (e) {
     if (body) body.scrollTop = body.scrollHeight;
   }
 
+  function renderDeskPanel() {
+    var panel = $("deskPanel");
+    if (!panel) return;
+    var rulesHtml;
+    if (!state.notesUnlocked) {
+      rulesHtml = '<div class="desk-locked">手机备忘录还没有解锁。<br>当主角意识到“需要记下来”时，这里会出现规则。</div>';
+    } else if (!state.rules.length) {
+      rulesHtml = '<div class="desk-empty">还没有记下任何规则。</div>';
+    } else {
+      rulesHtml = state.rules.map(function (id) {
+        var r = S.rules[id];
+        if (!r) return "";
+        return '<div class="desk-rule ' + (r.type === "black" ? "black" : "red") + '"><span>' +
+          (r.type === "black" ? "黑笔" : "红笔") + "</span>" + esc(r.text) + "</div>";
+      }).join("");
+    }
+    panel.innerHTML =
+      '<div class="desk-head"><span>DESK / 随身记录</span><b>' +
+      (state.loopKnown ? "第 " + state.loop + " 次晚自习" : "22:07 · 四教") + "</b></div>" +
+      '<div class="desk-block desk-thought-block"><div class="desk-label"><span>内心独白</span><em>THOUGHTS</em></div>' +
+      '<p class="desk-thought">' + esc(state.currentThought || "……") + "</p></div>" +
+      '<div class="desk-block"><div class="desk-label"><span>异常记录</span><em>' +
+      (state.notesUnlocked ? state.rules.length + " / 6" : "未解锁") + "</em></div>" + rulesHtml + "</div>" +
+      '<div class="desk-block"><div class="desk-label"><span>当前目标</span><em>OBJECTIVE</em></div>' +
+      '<p class="desk-objective">' + esc(state.objective || "先看看四周。") + "</p></div>" +
+      (state.notesUnlocked ? '<button class="desk-open" data-act="open-app" data-app="notes">打开手机备忘录 →</button>' : "") +
+      '<div class="desk-foot">桌上的记录，是主角心里“记下来”的东西。</div>';
+  }
+
   /* ---------------- 主渲染 ---------------- */
 
   function render() {
@@ -1817,6 +2029,7 @@ window.addEventListener("unhandledrejection", function (e) {
     if (state.locked) {
       app.innerHTML = lockView();
       renderOverlay();
+      renderDeskPanel();
       return;
     }
 
@@ -1830,6 +2043,7 @@ window.addEventListener("unhandledrejection", function (e) {
     else app.innerHTML = homeView();
 
     renderOverlay();
+    renderDeskPanel();
     if (state.app === "messages") scrollChat();
   }
 
@@ -1845,9 +2059,9 @@ window.addEventListener("unhandledrejection", function (e) {
     }).join("");
 
     return '<div class="page lock-page">' +
-      '<img class="wallpaper" alt="" src="' + artUrl("corridor") + '">' +
+      '<img class="wallpaper" alt="" src="' + wallpaperUrl() + '">' +
       '<div class="wall-shade"></div>' +
-      '<div class="lock-top"><span class="loop-pill">LOOP ' + state.loop + "</span><span>" + esc(S.meta.date) + "</span></div>" +
+      '<div class="lock-top"><span>' + esc(S.meta.date) + "</span>" + loopPill() + "</div>" +
       '<div class="lock-clock"><b>' + esc(state.time) + "</b><span>" + esc(S.meta.tagline) + "</span></div>" +
       '<div class="lock-notifs">' + notifs + "</div>" +
       '<div class="lock-bottom"><button class="unlock-btn" data-act="unlock">轻触解锁</button><span class="lock-hint">↑ 上滑进入四教</span></div>' +
@@ -1866,7 +2080,9 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function homeView() {
-    var apps = (S.meta.apps || []).map(function (app) {
+    var apps = (S.meta.apps || []).filter(function (app) {
+      return !(app.id === "notes" && !state.notesUnlocked);
+    }).map(function (app) {
       var count = badgeFor(app.id);
       return '<button class="home-app" data-act="open-app" data-app="' + esc(app.id) + '">' +
         '<span class="app-icon">' + (ICONS[app.icon] || ICONS.about) + "</span>" +
@@ -1876,9 +2092,9 @@ window.addEventListener("unhandledrejection", function (e) {
     }).join("");
 
     return '<div class="page home-page">' +
-      '<img class="wallpaper" alt="" src="' + artUrl(state.scene) + '">' +
+      '<img class="wallpaper" alt="" src="' + wallpaperUrl() + '">' +
       '<div class="wall-shade"></div>' +
-      '<div class="home-top"><span>' + esc(S.meta.date) + '</span><span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      '<div class="home-top"><span>' + esc(S.meta.date) + "</span>" + loopPill() + "</div>" +
       '<div class="home-clock"><b>' + esc(state.time) + "</b><span>" + esc(S.meta.tagline) + "</span></div>" +
       '<div class="app-grid">' + apps + "</div>" +
       '<div class="home-tip">' + (state.started ? "故事还在继续。" : "打开「消息」，看看谁在找你。") + "</div>" +
@@ -1954,7 +2170,7 @@ window.addEventListener("unhandledrejection", function (e) {
       '<button class="icon-btn" data-act="home" aria-label="返回桌面">‹</button>' +
       '<div class="chat-person">' + avatarHTML(state.thread) +
       '<div><b>' + esc(t.name) + "</b><small>" + (state.typing ? "对方正在输入…" : esc(t.status)) + "</small></div></div>" +
-      '<span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      loopPill() + "</div>" +
       threadTabs() +
       '<div class="chat-body" id="chatBody">' +
       '<div class="chat-date">' + esc(S.meta.date) + " · " + esc(state.time) + "</div>" +
@@ -1997,24 +2213,30 @@ window.addEventListener("unhandledrejection", function (e) {
 
     return '<div class="page app-page">' +
       '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>备忘录</b><small>' +
-      state.rules.length + " 条规则 · " + state.photos.length + ' 张照片</small></div><span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      state.rules.length + " 条规则 · " + state.photos.length + ' 张照片</small></div>' + loopPill() + "</div>" +
       '<div class="app-scroll"><div class="notes-head">异常记录</div>' + list +
-      '<div class="notes-head">循环记忆</div><div class="note-memory">第 ' + state.loop + ' 次晚自习。手机上的东西会留下来，但走廊不会。</div></div></div>';
+      '<div class="notes-head">循环记忆</div><div class="note-memory">' +
+      (state.loopKnown ? "第 " + state.loop + " 次晚自习。手机上的东西会留下来，但走廊不会。" : "手机里的东西会留下来。走廊不会。") +
+      "</div></div></div>";
   }
 
   function tasksView() {
-    var totalPhotos = Object.keys(S.photos).length;
     var camera = state.cameraAction ?
       '<button class="task-camera" data-act="open-app" data-app="camera"><span>◉</span>打开相机 · 拍下异常</button>' : "";
+    var taskLoop = state.loopKnown
+      ? '<div class="task-loop"><span>当前循环</span><b>第 ' + state.loop + ' 次晚自习</b><small>' + esc(state.time) + " · 电量 " + state.battery + "%</small></div>"
+      : '<div class="task-loop"><span>今晚</span><b>22:07 · 四教</b><small>先弄清楚走廊里发生了什么</small></div>';
     return '<div class="page app-page">' +
-      '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>任务</b><small>第 ' + state.loop + ' 次循环</small></div><span class="loop-pill">22:07</span></div>' +
+      '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>任务</b><small>' +
+      (state.loopKnown ? "第 " + state.loop + " 次循环" : "今晚") + '</small></div><span class="loop-pill">22:07</span></div>' +
       '<div class="app-scroll">' +
-      '<div class="task-loop"><span>当前循环</span><b>第 ' + state.loop + ' 次晚自习</b><small>' + esc(state.time) + " · 电量 " + state.battery + "%</small></div>" +
+      taskLoop +
       '<div class="task-main"><span>主线任务</span><b>' + esc(state.objective || "等待下一步") + "</b>" +
       (state.hint ? "<small>" + esc(state.hint) + "</small>" : "") + "</div>" +
-      '<div class="task-stats"><div><b>' + state.rules.length + "</b><span>规则</span></div><div><b>" + state.photos.length + "</b><span>照片</span></div><div><b>" + state.loop + "</b><span>循环</span></div></div>" +
+      '<div class="task-stats"><div><b>' + state.rules.length + "</b><span>规则</span></div><div><b>" + state.photos.length + "</b><span>照片</span></div><div><b>" +
+      (state.loopKnown ? state.loop : "—") + "</b><span>循环</span></div></div>" +
       camera +
-      '<div class="task-note">循环不会重置手机。规则、照片和没发出去的话，都会留下。</div>' +
+      '<div class="task-note">' + (state.loopKnown ? "循环不会重置手机。规则、照片和没发出去的话，都会留下。" : "手机里的东西会留下来。规则、照片，和没发出去的话。") + "</div>" +
       '<button class="task-back" data-act="open-app" data-app="messages">回到消息</button>' +
       "</div></div>";
   }
@@ -2047,6 +2269,7 @@ window.addEventListener("unhandledrejection", function (e) {
     if (action && !state.cameraUsed) {
       state.cameraUsed = true;
       applyEffects(action);
+      if (action.thought) showThought(action.thought);
       if (action.system) appendMessage(state.thread, { t: "system", text: action.system });
       if (action.toast) toast(action.toast);
       state.busy = true;
@@ -2068,9 +2291,9 @@ window.addEventListener("unhandledrejection", function (e) {
       '<div class="app-scroll about-body">' +
       '<h2>' + esc(S.meta.title) + "</h2>" +
       "<p>" + esc(S.meta.tagline) + "</p>" +
-      "<p>一个关于四教 22:07 的无限流互动小说。你唯一能带进下一次循环的，是手机里的规则、照片，和没说完的话。</p>" +
+      '<p>一个关于四教 22:07 的校园怪谈。手机里的规则、照片和没发出去的话，也许能留下。</p>' +
       '<div class="about-row"><span>已收集结局</span><b>' + Object.keys(state.ended).length + " / 4</b></div>" +
-      '<div class="about-row"><span>当前循环</span><b>第 ' + state.loop + " 次</b></div>" +
+      '<div class="about-row"><span>当前阶段</span><b>' + (state.loopKnown ? "第 " + state.loop + " 次" : "22:07") + "</b></div>" +
       '<p class="about-fine">故事、规则、照片都写在 story.js 里。替换它，就能换成你的无限流大纲。</p>' +
       '<button class="about-reset" data-act="reset-endings">清空结局记录</button>' +
       "</div></div>";
@@ -2148,10 +2371,17 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function applyLoop(loop) {
+    var first = !state.loopKnown;
     state.loop = loop;
     var cfg = S.loops[loop] || {};
     state.time = cfg.time || state.time;
     state.battery = Math.max(3, state.battery - 2);
+    if (first) {
+      state.loopKnown = true;
+      setTimeout(function () {
+        showThought("等等。我明明已经下过楼了……为什么又是 22:07？");
+      }, 1800);
+    }
   }
 
   function flashLoop(loop, done) {
@@ -2290,6 +2520,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.call = null;
     appendMessage(state.thread, { t: "system", text: "通话结束。" });
     applyEffects(effects);
+    if (effects && effects.thought) showThought(effects.thought);
     render();
     if (effects && effects.next) {
       setTimeout(function () { playBeat(effects.next); }, 500);
@@ -2311,6 +2542,10 @@ window.addEventListener("unhandledrejection", function (e) {
 
   function openApp(id, thread) {
     if (state.locked) return;
+    if (id === "notes" && !state.notesUnlocked) {
+      toast("备忘录还没有解锁。先弄清楚发生了什么。");
+      return;
+    }
     markRunning();
     if (id === "messages" && thread) state.thread = thread;
     state.app = id;

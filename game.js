@@ -38,6 +38,13 @@ window.addEventListener("unhandledrejection", function (e) {
     var svg = ART[key] || ART.corridor || "";
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   };
+  var wallpaperUrl = function () {
+    if (S.meta.wallpaper) return S.meta.wallpaper;
+    return artUrl("wallpaper");
+  };
+  var loopPill = function () {
+    return state.loopKnown ? '<span class="loop-pill">LOOP ' + state.loop + "</span>" : "";
+  };
   var appName = function (id) {
     var app = (S.meta.apps || []).filter(function (a) { return a.id === id; })[0];
     return app ? app.name : id;
@@ -89,6 +96,10 @@ window.addEventListener("unhandledrejection", function (e) {
     messages: {},
     unread: {},
     seen: { rules: 0, photos: 0, tasks: false },
+    loopKnown: false,
+    notesUnlocked: false,
+    thoughts: [],
+    currentThought: "",
     started: false,
     ending: null,
     ended: loadEndings(),
@@ -130,9 +141,37 @@ window.addEventListener("unhandledrejection", function (e) {
   function has(arr, v) { return arr.indexOf(v) !== -1; }
 
   function addRules(ids) {
+    var added = false;
     (ids || []).forEach(function (id) {
-      if (S.rules[id] && !has(state.rules, id)) state.rules.push(id);
+      if (S.rules[id] && !has(state.rules, id)) { state.rules.push(id); added = true; }
     });
+    if (added && !state.notesUnlocked) unlockNotes();
+  }
+
+  function unlockNotes() {
+    if (state.notesUnlocked) return;
+    state.notesUnlocked = true;
+    state.seen.rules = state.rules.length;
+    toast("手机里多了一个「备忘录」。");
+    if (!state.currentThought) {
+      showThought("这些东西不对劲。我得找个地方记下来——手机还能用。");
+    }
+    render();
+  }
+
+  function showThought(text) {
+    if (!text) return;
+    state.currentThought = text;
+    state.thoughts.push(text);
+    var card = $("thoughtCard");
+    if (card) {
+      var p = card.querySelector("p");
+      if (p) p.textContent = text;
+      card.classList.add("show");
+      clearTimeout(showThought._timer);
+      showThought._timer = setTimeout(function () { card.classList.remove("show"); }, 7000);
+    }
+    renderDeskPanel();
   }
 
   function addPhotos(ids) {
@@ -165,6 +204,35 @@ window.addEventListener("unhandledrejection", function (e) {
     if (body) body.scrollTop = body.scrollHeight;
   }
 
+  function renderDeskPanel() {
+    var panel = $("deskPanel");
+    if (!panel) return;
+    var rulesHtml;
+    if (!state.notesUnlocked) {
+      rulesHtml = '<div class="desk-locked">手机备忘录还没有解锁。<br>当主角意识到“需要记下来”时，这里会出现规则。</div>';
+    } else if (!state.rules.length) {
+      rulesHtml = '<div class="desk-empty">还没有记下任何规则。</div>';
+    } else {
+      rulesHtml = state.rules.map(function (id) {
+        var r = S.rules[id];
+        if (!r) return "";
+        return '<div class="desk-rule ' + (r.type === "black" ? "black" : "red") + '"><span>' +
+          (r.type === "black" ? "黑笔" : "红笔") + "</span>" + esc(r.text) + "</div>";
+      }).join("");
+    }
+    panel.innerHTML =
+      '<div class="desk-head"><span>DESK / 随身记录</span><b>' +
+      (state.loopKnown ? "第 " + state.loop + " 次晚自习" : "22:07 · 四教") + "</b></div>" +
+      '<div class="desk-block desk-thought-block"><div class="desk-label"><span>内心独白</span><em>THOUGHTS</em></div>' +
+      '<p class="desk-thought">' + esc(state.currentThought || "……") + "</p></div>" +
+      '<div class="desk-block"><div class="desk-label"><span>异常记录</span><em>' +
+      (state.notesUnlocked ? state.rules.length + " / 6" : "未解锁") + "</em></div>" + rulesHtml + "</div>" +
+      '<div class="desk-block"><div class="desk-label"><span>当前目标</span><em>OBJECTIVE</em></div>' +
+      '<p class="desk-objective">' + esc(state.objective || "先看看四周。") + "</p></div>" +
+      (state.notesUnlocked ? '<button class="desk-open" data-act="open-app" data-app="notes">打开手机备忘录 →</button>' : "") +
+      '<div class="desk-foot">桌上的记录，是主角心里“记下来”的东西。</div>';
+  }
+
   /* ---------------- 主渲染 ---------------- */
 
   function render() {
@@ -175,6 +243,7 @@ window.addEventListener("unhandledrejection", function (e) {
     if (state.locked) {
       app.innerHTML = lockView();
       renderOverlay();
+      renderDeskPanel();
       return;
     }
 
@@ -188,6 +257,7 @@ window.addEventListener("unhandledrejection", function (e) {
     else app.innerHTML = homeView();
 
     renderOverlay();
+    renderDeskPanel();
     if (state.app === "messages") scrollChat();
   }
 
@@ -203,9 +273,9 @@ window.addEventListener("unhandledrejection", function (e) {
     }).join("");
 
     return '<div class="page lock-page">' +
-      '<img class="wallpaper" alt="" src="' + artUrl("corridor") + '">' +
+      '<img class="wallpaper" alt="" src="' + wallpaperUrl() + '">' +
       '<div class="wall-shade"></div>' +
-      '<div class="lock-top"><span class="loop-pill">LOOP ' + state.loop + "</span><span>" + esc(S.meta.date) + "</span></div>" +
+      '<div class="lock-top"><span>' + esc(S.meta.date) + "</span>" + loopPill() + "</div>" +
       '<div class="lock-clock"><b>' + esc(state.time) + "</b><span>" + esc(S.meta.tagline) + "</span></div>" +
       '<div class="lock-notifs">' + notifs + "</div>" +
       '<div class="lock-bottom"><button class="unlock-btn" data-act="unlock">轻触解锁</button><span class="lock-hint">↑ 上滑进入四教</span></div>' +
@@ -224,7 +294,9 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function homeView() {
-    var apps = (S.meta.apps || []).map(function (app) {
+    var apps = (S.meta.apps || []).filter(function (app) {
+      return !(app.id === "notes" && !state.notesUnlocked);
+    }).map(function (app) {
       var count = badgeFor(app.id);
       return '<button class="home-app" data-act="open-app" data-app="' + esc(app.id) + '">' +
         '<span class="app-icon">' + (ICONS[app.icon] || ICONS.about) + "</span>" +
@@ -234,9 +306,9 @@ window.addEventListener("unhandledrejection", function (e) {
     }).join("");
 
     return '<div class="page home-page">' +
-      '<img class="wallpaper" alt="" src="' + artUrl(state.scene) + '">' +
+      '<img class="wallpaper" alt="" src="' + wallpaperUrl() + '">' +
       '<div class="wall-shade"></div>' +
-      '<div class="home-top"><span>' + esc(S.meta.date) + '</span><span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      '<div class="home-top"><span>' + esc(S.meta.date) + "</span>" + loopPill() + "</div>" +
       '<div class="home-clock"><b>' + esc(state.time) + "</b><span>" + esc(S.meta.tagline) + "</span></div>" +
       '<div class="app-grid">' + apps + "</div>" +
       '<div class="home-tip">' + (state.started ? "故事还在继续。" : "打开「消息」，看看谁在找你。") + "</div>" +
@@ -312,7 +384,7 @@ window.addEventListener("unhandledrejection", function (e) {
       '<button class="icon-btn" data-act="home" aria-label="返回桌面">‹</button>' +
       '<div class="chat-person">' + avatarHTML(state.thread) +
       '<div><b>' + esc(t.name) + "</b><small>" + (state.typing ? "对方正在输入…" : esc(t.status)) + "</small></div></div>" +
-      '<span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      loopPill() + "</div>" +
       threadTabs() +
       '<div class="chat-body" id="chatBody">' +
       '<div class="chat-date">' + esc(S.meta.date) + " · " + esc(state.time) + "</div>" +
@@ -355,24 +427,30 @@ window.addEventListener("unhandledrejection", function (e) {
 
     return '<div class="page app-page">' +
       '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>备忘录</b><small>' +
-      state.rules.length + " 条规则 · " + state.photos.length + ' 张照片</small></div><span class="loop-pill">LOOP ' + state.loop + "</span></div>" +
+      state.rules.length + " 条规则 · " + state.photos.length + ' 张照片</small></div>' + loopPill() + "</div>" +
       '<div class="app-scroll"><div class="notes-head">异常记录</div>' + list +
-      '<div class="notes-head">循环记忆</div><div class="note-memory">第 ' + state.loop + ' 次晚自习。手机上的东西会留下来，但走廊不会。</div></div></div>';
+      '<div class="notes-head">循环记忆</div><div class="note-memory">' +
+      (state.loopKnown ? "第 " + state.loop + " 次晚自习。手机上的东西会留下来，但走廊不会。" : "手机里的东西会留下来。走廊不会。") +
+      "</div></div></div>";
   }
 
   function tasksView() {
-    var totalPhotos = Object.keys(S.photos).length;
     var camera = state.cameraAction ?
       '<button class="task-camera" data-act="open-app" data-app="camera"><span>◉</span>打开相机 · 拍下异常</button>' : "";
+    var taskLoop = state.loopKnown
+      ? '<div class="task-loop"><span>当前循环</span><b>第 ' + state.loop + ' 次晚自习</b><small>' + esc(state.time) + " · 电量 " + state.battery + "%</small></div>"
+      : '<div class="task-loop"><span>今晚</span><b>22:07 · 四教</b><small>先弄清楚走廊里发生了什么</small></div>';
     return '<div class="page app-page">' +
-      '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>任务</b><small>第 ' + state.loop + ' 次循环</small></div><span class="loop-pill">22:07</span></div>' +
+      '<div class="app-head"><button class="icon-btn" data-act="home">‹</button><div class="app-title"><b>任务</b><small>' +
+      (state.loopKnown ? "第 " + state.loop + " 次循环" : "今晚") + '</small></div><span class="loop-pill">22:07</span></div>' +
       '<div class="app-scroll">' +
-      '<div class="task-loop"><span>当前循环</span><b>第 ' + state.loop + ' 次晚自习</b><small>' + esc(state.time) + " · 电量 " + state.battery + "%</small></div>" +
+      taskLoop +
       '<div class="task-main"><span>主线任务</span><b>' + esc(state.objective || "等待下一步") + "</b>" +
       (state.hint ? "<small>" + esc(state.hint) + "</small>" : "") + "</div>" +
-      '<div class="task-stats"><div><b>' + state.rules.length + "</b><span>规则</span></div><div><b>" + state.photos.length + "</b><span>照片</span></div><div><b>" + state.loop + "</b><span>循环</span></div></div>" +
+      '<div class="task-stats"><div><b>' + state.rules.length + "</b><span>规则</span></div><div><b>" + state.photos.length + "</b><span>照片</span></div><div><b>" +
+      (state.loopKnown ? state.loop : "—") + "</b><span>循环</span></div></div>" +
       camera +
-      '<div class="task-note">循环不会重置手机。规则、照片和没发出去的话，都会留下。</div>' +
+      '<div class="task-note">' + (state.loopKnown ? "循环不会重置手机。规则、照片和没发出去的话，都会留下。" : "手机里的东西会留下来。规则、照片，和没发出去的话。") + "</div>" +
       '<button class="task-back" data-act="open-app" data-app="messages">回到消息</button>' +
       "</div></div>";
   }
@@ -405,6 +483,7 @@ window.addEventListener("unhandledrejection", function (e) {
     if (action && !state.cameraUsed) {
       state.cameraUsed = true;
       applyEffects(action);
+      if (action.thought) showThought(action.thought);
       if (action.system) appendMessage(state.thread, { t: "system", text: action.system });
       if (action.toast) toast(action.toast);
       state.busy = true;
@@ -426,9 +505,9 @@ window.addEventListener("unhandledrejection", function (e) {
       '<div class="app-scroll about-body">' +
       '<h2>' + esc(S.meta.title) + "</h2>" +
       "<p>" + esc(S.meta.tagline) + "</p>" +
-      "<p>一个关于四教 22:07 的无限流互动小说。你唯一能带进下一次循环的，是手机里的规则、照片，和没说完的话。</p>" +
+      '<p>一个关于四教 22:07 的校园怪谈。手机里的规则、照片和没发出去的话，也许能留下。</p>' +
       '<div class="about-row"><span>已收集结局</span><b>' + Object.keys(state.ended).length + " / 4</b></div>" +
-      '<div class="about-row"><span>当前循环</span><b>第 ' + state.loop + " 次</b></div>" +
+      '<div class="about-row"><span>当前阶段</span><b>' + (state.loopKnown ? "第 " + state.loop + " 次" : "22:07") + "</b></div>" +
       '<p class="about-fine">故事、规则、照片都写在 story.js 里。替换它，就能换成你的无限流大纲。</p>' +
       '<button class="about-reset" data-act="reset-endings">清空结局记录</button>' +
       "</div></div>";
@@ -506,10 +585,17 @@ window.addEventListener("unhandledrejection", function (e) {
   }
 
   function applyLoop(loop) {
+    var first = !state.loopKnown;
     state.loop = loop;
     var cfg = S.loops[loop] || {};
     state.time = cfg.time || state.time;
     state.battery = Math.max(3, state.battery - 2);
+    if (first) {
+      state.loopKnown = true;
+      setTimeout(function () {
+        showThought("等等。我明明已经下过楼了……为什么又是 22:07？");
+      }, 1800);
+    }
   }
 
   function flashLoop(loop, done) {
@@ -648,6 +734,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.call = null;
     appendMessage(state.thread, { t: "system", text: "通话结束。" });
     applyEffects(effects);
+    if (effects && effects.thought) showThought(effects.thought);
     render();
     if (effects && effects.next) {
       setTimeout(function () { playBeat(effects.next); }, 500);
@@ -669,6 +756,10 @@ window.addEventListener("unhandledrejection", function (e) {
 
   function openApp(id, thread) {
     if (state.locked) return;
+    if (id === "notes" && !state.notesUnlocked) {
+      toast("备忘录还没有解锁。先弄清楚发生了什么。");
+      return;
+    }
     markRunning();
     if (id === "messages" && thread) state.thread = thread;
     state.app = id;

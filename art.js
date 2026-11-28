@@ -246,5 +246,31 @@
     grain()
   );
 
+  ART.wallpaper = svg(
+    '<defs>' +
+    '<linearGradient id="wsky" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#31445f"/><stop offset="0.38" stop-color="#687d99"/><stop offset="0.65" stop-color="#c9a295"/><stop offset="0.82" stop-color="#efd0af"/><stop offset="1" stop-color="#f6e2c8"/>' +
+    "</linearGradient>" +
+    '<linearGradient id="wm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#415269"/><stop offset="1" stop-color="#263545"/></linearGradient>' +
+    '<linearGradient id="wm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3d50"/><stop offset="1" stop-color="#1a2836"/></linearGradient>' +
+    '<linearGradient id="wm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2c3b"/><stop offset="1" stop-color="#101b26"/></linearGradient>' +
+    "</defs>" +
+    '<rect width="800" height="1100" fill="url(#wsky)"/>' +
+    '<circle cx="560" cy="690" r="120" fill="#ffe7c7" opacity="0.32" filter="url(#soft)"/>' +
+    '<circle cx="560" cy="690" r="52" fill="#fff0d8" opacity="0.85"/>' +
+    '<g fill="#fff4e5" opacity="0.26">' +
+    '<ellipse cx="210" cy="300" rx="120" ry="26"/><ellipse cx="300" cy="330" rx="80" ry="18"/>' +
+    '<ellipse cx="590" cy="250" rx="145" ry="24"/><ellipse cx="500" cy="280" rx="80" ry="16"/>' +
+    "</g>" +
+    '<g fill="#ffe9d1" opacity="0.8"><circle cx="130" cy="120" r="1.6"/><circle cx="250" cy="80" r="1.2"/><circle cx="420" cy="150" r="1.4"/><circle cx="620" cy="110" r="1.1"/><circle cx="710" cy="220" r="1.6"/><circle cx="90" cy="250" r="1.2"/></g>' +
+    '<g stroke="#36485c" stroke-width="2" fill="none" opacity="0.55"><path d="M150 500 q10 -8 20 0 q10 -8 20 0"/><path d="M230 540 q8 -6 16 0 q8 -6 16 0"/></g>' +
+    '<path d="M0 760 L120 650 L220 700 L330 610 L440 700 L540 660 L660 720 L800 650 L800 1100 L0 1100 Z" fill="url(#wm1)" opacity="0.92"/>' +
+    '<path d="M0 850 L150 760 L260 810 L380 730 L500 800 L620 760 L760 820 L800 800 L800 1100 L0 1100 Z" fill="url(#wm2)"/>' +
+    '<path d="M0 980 L140 900 L280 950 L420 880 L560 940 L700 890 L800 930 L800 1100 L0 1100 Z" fill="url(#wm3)"/>' +
+    '<path d="M0 1040 Q200 1000 400 1015 T800 1030 L800 1100 L0 1100 Z" fill="#0d1720"/>' +
+    '<rect width="800" height="1100" filter="url(#grain)" opacity="0.28"/>' +
+    '<rect width="800" height="1100" fill="url(#vig)" opacity="0.45"/>'
+  );
+
   window.ART = ART;
 })();
