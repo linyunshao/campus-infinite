@@ -115,6 +115,7 @@ window.addEventListener("unhandledrejection", function (e) {
     queue: [],
     queueIndex: 0,
     beatToken: 0,
+    pendingNext: null,
     cameraAction: null,
     cameraUsed: false,
     call: null,
@@ -494,14 +495,22 @@ window.addEventListener("unhandledrejection", function (e) {
       state.cameraUsed = true;
       applyEffects(action);
       if (action.thought) showThought(action.thought);
-      if (action.system) appendMessage(state.thread, { t: "system", text: action.system });
       if (action.toast) toast(action.toast);
       state.busy = true;
+      state.typing = false;
+      state.queue = [];
+      state.queueIndex = 0;
+      state.app = "messages";
+      // 拍照结果是“必须点开看”的信息：图片/文字 + 继续
+      var firstPhoto = action.addPhotos && action.addPhotos[0];
+      if (firstPhoto && S.photos[firstPhoto]) {
+        appendMessage(state.thread, { t: "image", photo: firstPhoto, caption: action.system || "你拍下了一张照片。" });
+      } else if (action.system) {
+        appendMessage(state.thread, { t: "system", text: action.system });
+      }
+      state.waitingAdvance = true;
+      state.pendingNext = action.next || null;
       render();
-      setTimeout(function () {
-        if (action.next) { playBeat(action.next); }
-        else { state.busy = false; state.app = "messages"; render(); }
-      }, 900);
       return;
     }
     toast("快门响了。取景框里什么也没有。");
@@ -548,17 +557,15 @@ window.addEventListener("unhandledrejection", function (e) {
         '<div class="call-actions"><button class="call-decline" data-act="call-decline">挂断</button>' +
         '<button class="call-accept" data-act="call-accept">接听</button></div></div>';
     }
-    var lines = (c.shown || []).slice(-2).map(function (line) {
+    var lines = (c.shown || []).slice(-4).map(function (line) {
       return '<p class="call-line">「' + esc(line) + "」</p>";
     }).join("");
     var total = (data.lines || []).length;
-    var isLast = c.line >= total - 1;
-    return '<div class="call-screen active" data-act="call-next">' +
-      '<div class="call-status">通话中</div>' +
+    return '<div class="call-screen active">' +
+      '<div class="call-status">通话中 · ' + Math.min(c.line + 1, total) + " / " + total + "</div>" +
       '<span class="call-avatar">' + esc(data.avatar || "?") + "</span>" +
       "<h2>" + esc(data.from || "未知号码") + "</h2>" +
       '<div class="call-subtitles">' + (lines || '<p class="call-line">……</p>') + "</div>" +
-      '<button class="call-next" data-act="call-next">' + (isLast ? "点击结束通话" : "点击继续 · " + (c.line + 1) + " / " + total) + "</button>" +
       '<button class="call-hangup" data-act="call-hangup">挂断</button></div>';
   }
 
@@ -633,6 +640,7 @@ window.addEventListener("unhandledrejection", function (e) {
     state.typing = false;
     state.waitingAdvance = false;
     state.cameraAction = null;
+    state.pendingNext = null;
     state.cameraUsed = false;
     state.viewer = null;
     state.app = "messages";
@@ -659,6 +667,10 @@ window.addEventListener("unhandledrejection", function (e) {
     }
   }
 
+  function isInfoMessage(msg) {
+    return msg.t === "system" || msg.t === "image" || msg.gate === true;
+  }
+
   function runBeat(beat, token) {
     state.beatToken = token;
     state.queue = (beat.messages || []).slice();
@@ -668,13 +680,14 @@ window.addEventListener("unhandledrejection", function (e) {
     state.busy = true;
     setTimeout(function () {
       if (token === state.token) nextQueuedMessage(beat, token);
-    }, 320);
+    }, 300);
   }
 
   function nextQueuedMessage(beat, token) {
     if (token !== state.token) return;
     if (state.queueIndex >= state.queue.length) { finishQueue(beat, token); return; }
     var current = state.queue[state.queueIndex];
+    var info = isInfoMessage(current);
     state.typing = true;
     state.waitingAdvance = false;
     state.busy = true;
@@ -684,19 +697,38 @@ window.addEventListener("unhandledrejection", function (e) {
       state.typing = false;
       state.queueIndex += 1;
       appendMessage(state.thread, current);
-      state.waitingAdvance = true;
-      state.busy = true;
-      render();
-    }, Math.min(current.delay || 650, 1100));
+      if (info) {
+        // 规则、照片、线索：必须点一下继续，确保玩家看到了
+        state.waitingAdvance = true;
+        state.busy = true;
+        render();
+      } else {
+        // 普通对话：一次发完，不必逐条点击
+        state.waitingAdvance = false;
+        render();
+        setTimeout(function () {
+          if (token === state.token) nextQueuedMessage(beat, token);
+        }, 180);
+      }
+    }, info ? Math.min(current.delay || 620, 900) : Math.min(current.delay || 400, 420));
   }
 
   function advanceMessage() {
     if (!state.waitingAdvance) return;
+    // 相机拍完后的“照片信息”页：点继续才进入下一节点
+    if (state.pendingNext) {
+      var next = state.pendingNext;
+      state.pendingNext = null;
+      state.waitingAdvance = false;
+      state.busy = true;
+      playBeat(next);
+      return;
+    }
     var beat = state.beat;
     var token = state.beatToken;
     if (!beat) return;
+    if (!state.queue.length) { state.waitingAdvance = false; state.busy = false; render(); return; }
     state.waitingAdvance = false;
-    if (state.queueIndex >= state.queue.length) { finishQueue(beat, token); return; }
     nextQueuedMessage(beat, token);
   }
 
@@ -753,17 +785,24 @@ window.addEventListener("unhandledrejection", function (e) {
     call.shown = lines.length ? [lines[0].text] : [];
     renderOverlay();
     render();
-    if (!lines.length) setTimeout(function () { finishCall(true); }, 600);
+    if (!lines.length) { setTimeout(function () { finishCall(true); }, 600); return; }
+    scheduleCallLine(call, 2000);
   }
 
-  function advanceCall() {
-    var call = state.call;
-    if (!call || !call.active) return;
-    var lines = call.data.lines || [];
-    if (call.line >= lines.length - 1) { finishCall(true); return; }
-    call.line += 1;
-    call.shown.push(lines[call.line].text);
-    renderOverlay();
+  function scheduleCallLine(call, wait) {
+    call.timer = setTimeout(function () {
+      if (!state.call || state.call !== call || !call.active) return;
+      var lines = call.data.lines || [];
+      if (call.line >= lines.length - 1) {
+        // 最后一句停留 2 秒左右再挂断
+        call.timer = setTimeout(function () { finishCall(true); }, 1800);
+        return;
+      }
+      call.line += 1;
+      call.shown.push(lines[call.line].text);
+      renderOverlay();
+      scheduleCallLine(call, 2000);
+    }, wait);
   }
 
   function finishCall(accepted) {
@@ -887,7 +926,6 @@ window.addEventListener("unhandledrejection", function (e) {
     if (act === "close-photo") { state.viewer = null; renderOverlay(); return; }
     if (act === "capture") { capture(); return; }
     if (act === "call-accept") { acceptCall(); return; }
-    if (act === "call-next") { advanceCall(); return; }
     if (act === "call-decline") { finishCall(false); return; }
     if (act === "call-hangup") { finishCall(true); return; }
     if (act === "reload") { location.reload(); return; }
@@ -906,11 +944,6 @@ window.addEventListener("unhandledrejection", function (e) {
       if (!state.locked && state.app !== "home" && !state.call && !state.ending) {
         state.app = "home"; render();
       }
-      return;
-    }
-    if ((e.key === "Enter" || e.key === " ") && state.call && state.call.active) {
-      e.preventDefault();
-      advanceCall();
       return;
     }
     if ((e.key === "Enter" || e.key === " ") && !state.locked && state.app === "messages" && state.waitingAdvance) {
