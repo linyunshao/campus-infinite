@@ -3,6 +3,10 @@
 一个**手机界面 + 图文互动 + 无限流**的校园后室互动小说 Demo。
 对应赛题：**校园后室：熟悉空间的异常循环**。
 
+**在线体验**：<https://linyunshao.github.io/campus-infinite/>
+**单文件版**：<https://linyunshao.github.io/campus-infinite/campus-infinite.html>
+**代码仓库**：<https://github.com/linyunshao/campus-infinite>
+
 > 晚自习结束后，你从 309 出来。手机停在 22:07。
 > 林晚说她在 509 等你。
 > 可四教没有五楼。
